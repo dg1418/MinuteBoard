@@ -1,106 +1,176 @@
+'use strict';
+
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const vm = require('node:vm');
-const path = require('node:path');
+const { makeLocal, makeHttp, validateAnalysis, fields, taskDefaults } = require('../workspace.js');
 
-// Lightweight DOM boundary for testing data workflows without browser dependencies.
-function setup(storage = null) {
-  const elements = new Map();
-  const stored = new Map(storage ? [['minuteboard.prototype.v1', storage]] : []);
-  function element(selector) {
-    if (!elements.has(selector)) elements.set(selector, {
-      value: '', hidden: false, innerHTML: '', textContent: '', dataset: {},
-      classList: { add() {}, remove() {}, toggle() {} },
-      addEventListener(type, callback) { this[type] = callback; },
-      setAttribute() {}, closest() { return this; }, focus() {},
-      replaceChildren() { this.innerHTML = ''; },
-      querySelectorAll() { return []; }
-    });
-    return elements.get(selector);
-  }
-  const context = vm.createContext({
-    document: { querySelector: element, querySelectorAll: () => [], addEventListener() {} },
-    localStorage: { getItem: key => stored.get(key) || null, setItem: (key, value) => stored.set(key, value) },
-    structuredClone, setTimeout: () => 1, clearTimeout() {}, console
-  });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8'), context);
-  return {
-    run: code => vm.runInContext(code, context),
-    element,
-    snapshot: () => JSON.parse(vm.runInContext('JSON.stringify(state)', context)),
-    submitSample() {
-      element('#load-sample').click();
-      element('#analysis-form').submit({ preventDefault() {} });
-    },
-    select(indices) { element('#proposals').querySelectorAll = () => indices.map(value => ({ value: String(value) })); }
-  };
+function setup(legacy) {
+  const data = new Map(legacy ? [['minuteboard.prototype.v1', JSON.stringify(legacy)]] : []);
+  const storage = { getItem: key => data.get(key), setItem: (key, value) => data.set(key, value) };
+  return { storage, app: makeLocal(storage, null) };
 }
 
-test('analysis proposes changes without changing tasks; approval applies all with meeting-linked history', () => {
-  const app = setup();
-  const initial = app.snapshot();
-  app.submitSample();
-  assert.deepEqual(app.snapshot().tasks, initial.tasks);
-  assert.equal(app.run('proposals.length'), 3);
-  assert.equal(app.snapshot().meetings.length, 1);
-  app.select([0, 1, 2]);
-  app.run('applyProposals()');
-  const result = app.snapshot();
-  assert.equal(result.tasks.find(task => task.id === 'task-1').dueDate, '2026-11-16');
-  assert.equal(result.tasks.find(task => task.id === 'task-4').status, 'done');
-  assert.equal(result.tasks.find(task => task.title === '회원가입 API 개발').dueDate, '');
-  assert.equal(result.history.length, 3);
-  assert.ok(result.history.every(entry => entry.meetingId === result.meetings[0].id));
-  app.submitSample();
-  assert.equal(app.run('proposals.length'), 0);
-  assert.equal(app.snapshot().tasks.length, 7);
-  assert.equal(app.snapshot().meetings.length, 1);
+async function analyze(app, id) {
+  const { meetings } = await app.snapshot();
+  const meeting = meetings.find(item => item.id === id);
+  return app.analyze(meeting.id, meeting.updatedAt);
+}
+
+const approve = proposal => ({ id: proposal.id, after: proposal.after });
+
+test('first meeting creates a task, second updates an existing card and completes another', async () => {
+  const { app, storage } = setup();
+  const start = await app.snapshot();
+  const first = await analyze(app, 'sprint-planning');
+  assert.deepEqual(await app.snapshot(), start);
+  assert.equal(first.proposals[0].kind, 'create');
+  const initialApproval = await app.resolve(first.id, { approved: first.proposals.map(approve) });
+  assert.equal(initialApproval.tasks.length, start.tasks.length + 1);
+  const second = await analyze(app, 'api-follow-up');
+  assert.deepEqual(second.proposals.map(proposal => proposal.kind), ['update', 'complete']);
+  assert.deepEqual(await app.snapshot(), initialApproval);
+  const final = await app.resolve(second.id, { approved: second.proposals.map(approve) });
+  assert.equal(final.tasks.length, initialApproval.tasks.length);
+  assert.equal(final.tasks.find(task => task.id === 'AUTH-101').dueDate, '2026-11-03');
+  assert.equal(final.tasks.find(task => task.id === 'DB-301').status, 'done');
+  const change = final.history.find(entry => entry.taskId === 'AUTH-101');
+  assert.equal(change.meetingId, 'api-follow-up');
+  assert.equal(change.before.dueDate, '2026-10-30');
+  assert.equal(change.after.dueDate, '2026-11-03');
+  assert.deepEqual(await makeLocal(storage, null).snapshot(), final);
+  const rerun = await analyze(app, 'api-follow-up');
+  assert.deepEqual(rerun.proposals, []);
+  assert.deepEqual((await analyze(app, 'sprint-planning')).proposals, []);
 });
 
-test('rejection and empty selection leave task data unchanged', () => {
-  const app = setup();
-  const initial = app.snapshot().tasks;
-  app.submitSample();
-  app.select([]);
-  app.run('applyProposals()');
-  assert.deepEqual(app.snapshot().tasks, initial);
-  app.element('#reject-proposals').click();
-  assert.deepEqual(app.snapshot().tasks, initial);
-  assert.equal(app.snapshot().history.length, 0);
+test('partial approval accepts edited fields, leaves other proposals untouched and blocks replay', async () => {
+  const { app } = setup();
+  const analysis = await analyze(app, 'api-follow-up');
+  const item = approve(analysis.proposals[0]);
+  item.after = { ...item.after, assignee: '민지', dueDate: '2026-11-04' };
+  const result = await app.resolve(analysis.id, { approved: [item] });
+  assert.equal(result.tasks.find(task => task.id === 'DB-301').status, 'doing');
+  assert.equal(result.tasks.find(task => task.id === 'AUTH-101').assignee, '민지');
+  assert.equal(result.history[0].after.dueDate, '2026-11-04');
+  assert.equal(result.history.length, 1);
+  await assert.rejects(app.resolve(analysis.id, { approved: [item] }), /만료/);
 });
 
-test('partial approval only applies selected proposal', () => {
-  const app = setup();
-  app.submitSample(); app.select([0]); app.run('applyProposals()');
-  assert.equal(app.snapshot().tasks.length, 6);
-  assert.equal(app.snapshot().tasks.find(task => task.id === 'task-4').status, 'doing');
-  assert.equal(app.snapshot().history.length, 1);
+test('rejecting all changes leaves the snapshot untouched', async () => {
+  const { app } = setup();
+  const initial = await app.snapshot();
+  const analysis = await analyze(app, 'api-follow-up');
+  assert.deepEqual(await app.resolve(analysis.id, { approved: [] }), initial);
 });
 
-test('stale proposal blocks the entire selected batch', () => {
-  const app = setup(); app.submitSample();
-  app.run("state.tasks.find(task => task.id === 'task-1').dueDate = '2026-11-20'");
-  const before = app.snapshot();
-  app.select([0, 1, 2]); app.run('applyProposals()');
-  assert.deepEqual(app.snapshot(), before);
+test('a stale later proposal rolls back an earlier proposal and its history', async () => {
+  const { app, storage } = setup();
+  const otherTab = makeLocal(storage, null);
+  const analysis = await analyze(app, 'api-follow-up');
+  const task = (await app.snapshot()).tasks.find(item => item.id === 'DB-301');
+  await otherTab.saveTask(task.id, { ...fields(task), assignee: '민우' }, task.updatedAt);
+  const initial = await app.snapshot();
+  await assert.rejects(app.resolve(analysis.id, { approved: analysis.proposals.map(approve) }), /다시 분석/);
+  assert.deepEqual(await app.snapshot(), initial);
+  assert.deepEqual(await otherTab.snapshot(), initial);
 });
 
-test('custom input cannot produce fake analysis results', () => {
-  const app = setup();
-  app.element('#meeting-title').value = '회의';
-  app.element('#meeting-text').value = '임의의 회의 내용';
-  app.element('#analysis-form').submit({ preventDefault() {} });
-  assert.equal(app.run('proposals.length'), 0);
-  assert.equal(app.snapshot().meetings.length, 0);
+test('meeting version change invalidates pending proposals and free text does not invent tasks', async () => {
+  const { app } = setup();
+  const analysis = await analyze(app, 'api-follow-up');
+  const meeting = (await app.snapshot()).meetings.find(item => item.id === 'api-follow-up');
+  const updated = await app.saveMeeting(meeting.id, { ...meeting, text: '다음 주에 다시 논의' }, meeting.updatedAt);
+  assert.equal(updated.meetingId, meeting.id);
+  await assert.rejects(app.resolve(analysis.id, { approved: analysis.proposals.map(approve) }), /회의록이 변경/);
+  assert.deepEqual((await analyze(app, meeting.id)).proposals, []);
 });
 
-test('status transitions persist and reload; user content is escaped', () => {
-  const app = setup();
-  app.run("moveTask('task-1', 'doing')");
-  const snapshot = app.snapshot();
-  assert.equal(snapshot.tasks[0].status, 'doing');
-  assert.equal(snapshot.history.length, 1);
-  assert.deepEqual(setup(JSON.stringify(snapshot)).snapshot(), snapshot);
-  assert.equal(app.run(`escapeHTML('<img src=x onerror="alert(1)">')`), '&lt;img src=x onerror=&quot;alert(1)&quot;&gt;');
+test('validates proposal identity, evidence and task JSON before review', async () => {
+  const { app } = setup();
+  const result = await analyze(app, 'api-follow-up');
+  const { meetings, tasks } = await app.snapshot();
+  const meeting = meetings.find(item => item.id === result.meetingId);
+  for (const patch of [{ taskId: 'unknown' }, { evidence: 'invented' }, { after: { title: 'incomplete' } }]) {
+    const invalid = { ...result, proposals: [{ ...result.proposals[0], ...patch }] };
+    assert.throws(() => validateAnalysis(invalid, meeting, tasks));
+  }
+});
+
+test('manual CRUD tracks versions, supports review state and migrates prototype v1 data', async () => {
+  const legacy = {
+    tasks: [{ id: 'legacy-task', title: '이전 업무', owner: '철수', dueDate: '', status: 'todo', tag: 'server' }],
+    meetings: [{ id: 'legacy-meeting', title: '이전 회의', text: '이전 기록', at: '2026. 11. 9. 오후 3:00:00' }],
+    history: [{ id: 'legacy-history', title: '이전 업무', detail: '업무 등록', meetingId: 'legacy-meeting' }]
+  };
+  const { app, storage } = setup(legacy);
+  const initial = await app.snapshot();
+  assert.equal(initial.meetings[0].date, '2026-11-09');
+  assert.equal(initial.tasks[0].assignee, '철수');
+  assert.equal(initial.history[0].detail, '업무 등록');
+  const moved = await app.saveTask('legacy-task', { ...fields(initial.tasks[0]), status: 'review' }, initial.tasks[0].updatedAt);
+  assert.equal(moved.tasks[0].status, 'review');
+  const added = await app.saveTask(null, { ...taskDefaults, title: '수동 업무' });
+  const last = added.tasks.at(-1);
+  const deleted = await app.deleteTask(last.id, last.updatedAt);
+  assert.equal(deleted.tasks.length, initial.tasks.length);
+  assert.equal(deleted.history[0].after, null);
+  assert.deepEqual(await makeLocal(storage, null).snapshot(), deleted);
+});
+
+test('HTTP adapter sends explicit analysis version and only approved IDs and values', async () => {
+  const requests = [];
+  const api = makeHttp('/api/v1/', async (url, request) => {
+    requests.push([url, request.method, request.body ? JSON.parse(request.body) : undefined]);
+    return { ok: true, json: async () => ({}) };
+  });
+  const values = { ...taskDefaults, title: '테스트' };
+  await api.analyze('notes/1', 'meeting-version');
+  await api.resolve('analysis-1', { approved: [{ id: 'proposal-1', after: values }] });
+  const base = '/api/v1/projects/quantum-engine-v3';
+  assert.deepEqual(requests, [
+    [base + '/meetings/notes%2F1/analysis', 'POST', { version: 'meeting-version' }],
+    [base + '/analyses/analysis-1/resolve', 'POST', { approved: [{ id: 'proposal-1', after: values }] }]
+  ]);
+});
+
+test('a new meeting can start empty, then persist and analyze its chat messages', async () => {
+  const { app, storage } = setup();
+  const created = await app.saveMeeting(null, { title: '새 회의', date: '2026-11-30', messages: [] });
+  const meeting = created.snapshot.meetings.find(item => item.id === created.meetingId);
+  assert.equal(meeting.text, '');
+  assert.deepEqual(meeting.messages, []);
+  await assert.rejects(app.analyze(meeting.id, meeting.updatedAt), /메시지/);
+
+  const messages = [
+    { id: 'msg-1', author: '민지', text: '결정: API 기한 확인', createdAt: '2026-11-30T09:00:00.000Z' },
+    { id: 'msg-2', author: '철수', text: '변경 | #AUTH-101 | 마감일=2026-12-01', createdAt: '2026-11-30T09:01:00.000Z' }
+  ];
+  const input = { title: meeting.title, date: meeting.date, messages };
+  const saved = (await app.saveMeeting(meeting.id, input, meeting.updatedAt)).snapshot.meetings[0];
+  assert.equal(saved.text, messages.map(message => message.text).join('\n\n'));
+  assert.deepEqual((await makeLocal(storage, null).snapshot()).meetings[0].messages, messages);
+  const analysis = await app.analyze(saved.id, saved.updatedAt);
+  assert.equal(analysis.summary, 'API 기한 확인');
+  assert.equal(analysis.proposals[0].evidence, messages[1].text);
+  const unchanged = await app.saveMeeting(saved.id, input, saved.updatedAt);
+  assert.equal(unchanged.snapshot.meetings[0].updatedAt, saved.updatedAt);
+});
+
+test('HTTP chat writes carry both the transcript and author metadata', async () => {
+  const requests = [];
+  const api = makeHttp('/api/v1', async (url, request) => {
+    requests.push([url, request.method, JSON.parse(request.body)]);
+    return { ok: true, json: async () => ({}) };
+  });
+  const base = '/api/v1/projects/quantum-engine-v3/meetings';
+  const meeting = { title: '새 회의', date: '2026-11-30' };
+  const messages = [{ id: 'msg-1', author: '민지', text: '일정을 확인한다.', createdAt: '2026-11-30T09:00:00.000Z' }];
+  await api.saveMeeting(null, { ...meeting, messages: [] });
+  await api.saveMeeting('chat-1', { ...meeting, messages }, 'opened-version');
+  await api.analyze('chat-1', 'saved-version');
+  assert.deepEqual(requests, [
+    [base, 'POST', { ...meeting, text: '', messages: [] }],
+    [base + '/chat-1', 'PATCH', { ...meeting, text: messages[0].text, messages, version: 'opened-version' }],
+    [base + '/chat-1/analysis', 'POST', { version: 'saved-version' }]
+  ]);
 });

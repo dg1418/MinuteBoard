@@ -1,0 +1,255 @@
+'use strict';
+
+function createMeetingFeature({ state, adapter, main, dialog, route, render: renderPage, perform, acceptSnapshot, notify }) {
+  const { $, badge, button, closeButton, empty, esc, formatTime, icon, showDialog } = BoardUI;
+  const { localDate, sampleText, validateAnalysis, meetingTranscript, MEETING_TEXT_LIMIT } = MinuteBoard;
+  const editors = new Map();
+  let author = '나';
+  let analyzingId = null;
+  let analysisError;
+
+  function activeAnalysis(meeting) {
+    const { analysis } = state;
+    return meeting && analysis?.meetingId === meeting.id && analysis.meetingVersion === meeting.updatedAt ? analysis : null;
+  }
+
+  function editorFor(meeting) {
+    if (!editors.has(meeting.id)) {
+      editors.set(meeting.id, { messages: MeetingChat.read(meeting), composer: '', editingId: null, dirty: false });
+    }
+    return editors.get(meeting.id);
+  }
+
+  function render(meeting) {
+    const create = '<a href="#meetings/new" class="button secondary new-meeting">' + icon('plus') + '새 회의록</a>';
+    if (!meeting) return '<section class="meeting-header panel"><div class="meeting-heading"><h1>회의록</h1>' +
+      create + '</div>' + empty('새 회의록을 만들거나 목록에서 회의록을 선택하세요.') + '</section>';
+    const editor = editorFor(meeting);
+    const analyzing = analyzingId === meeting.id;
+    const error = analysisError?.meetingId === meeting.id ? analysisError.message : '';
+    const result = activeAnalysis(meeting);
+    const pending = result?.resolution === undefined ? result?.proposals.length : 0;
+    return '<section class="meeting-header panel"><div class="meeting-heading"><span class="hero-icon">' + icon('chat') +
+      '</span><div><div class="title-line"><h1>' + esc(meeting.title) + '</h1>' + badge(esc(meeting.date)) +
+      '</div><div class="meeting-meta">' + (meeting.text ? '마지막 저장 · ' + formatTime(meeting.updatedAt) : '새 회의록을 열었습니다.') +
+      '</div></div>' + create + '</div>' +
+      (pending && !analyzing ? '<div class="analysis-banner"><span class="hero-icon compact">' + icon('sparkle') +
+        '</span><span><strong>변경사항 제안 ' + pending + '건</strong> · 칸반에 반영할 항목을 선택하세요.</span>' +
+        button('검토하기', 'review', 'accent') + '</div>' : '') + '</section><div class="meeting-layout">' +
+      MeetingChat.render(editor, author, adapter.mode === 'local', analyzing) +
+      '<article class="panel notes-panel" aria-label="정리된 회의록" aria-busy="' + analyzing +
+      '"><div class="notes-meta"><span>' + icon('calendar') + esc(meeting.date) + '</span>' +
+      badge(analyzing ? '분석 중' : error ? '분석 실패' : result ? (adapter.mode === 'local' ? '샘플 분석' : 'AI 분석 완료') : '분석 대기') +
+      '</div><div class="cover"><span>' + icon('folder') + 'Sprint Architecture</span></div><div class="notes-title"><span class="document-icon">' +
+      icon('note') + '</span><h2>' + esc(meeting.title) + ' 회의록</h2></div>' +
+      (error ? '<p class="error" role="alert">' + esc(error) + '</p>' : '') +
+      (analyzing ? '<div class="note-summary" role="status"><h3>회의 내용을 정리하고 있습니다</h3><p>요약, 결정사항 및 액션 아이템을 정리하는 중입니다.</p></div>'
+        : renderNotes(result, pending)) + '</article></div>';
+  }
+
+  function renderNotes(result, pending) {
+    if (!result) return '<div class="note-summary"><h3>정리된 회의록</h3><p>회의 채팅에 메시지를 남긴 뒤 <strong>저장하고 분석</strong>을 누르면 여기에 요약, 결정사항, 액션 아이템이 표시됩니다.</p></div>';
+    const section = (label, values) => '<details class="note-section" open><summary>' + label + '</summary>' +
+      (values.length ? '<ul>' + values.map(item => '<li>' + esc(item) + '</li>').join('') + '</ul>' : '<p class="muted">기록된 항목이 없습니다.</p>') + '</details>';
+    return '<div class="note-summary"><h3>회의 개요</h3><p>' + esc(result.summary) + '</p></div>' +
+      section('주요 결정사항', result.decisions) + section('액션 아이템', result.actionItems) +
+      (result.keywords.length ? '<div class="tags">' + result.keywords.map(value => badge('#' + esc(value))).join('') + '</div>' : '') +
+      (pending ? '<div class="review-callout"><span class="hero-icon compact">' + icon('sparkle') + '</span><strong>' + pending +
+        '건의 변경사항이 대기 중입니다.</strong>' + button('변경사항 검토', 'review', 'accent') + '</div>'
+        : '<p class="muted">' + (result.resolution ?? '보드에 추가로 반영할 변경사항이 없습니다.') + '</p>');
+  }
+
+  function openCreate() {
+    if (!state.snapshot || state.busy || dialog.open) return;
+    const today = localDate();
+    showDialog(dialog, '<form id="new-meeting-form"><header class="dialog-head"><div><h2 id="dialog-title" tabindex="-1"><span class="hero-icon compact">' +
+      icon('plus') + '</span>새 회의록</h2><p>제목을 정하고 회의 채팅을 시작하세요.</p></div>' + closeButton() +
+      '</header><div class="dialog-body new-meeting-body"><p class="error dialog-error" role="alert" hidden></p>' +
+      '<label for="new-meeting-title">회의 제목<input id="new-meeting-title" name="title" type="text" maxlength="120" required placeholder="예시: 스프린트 계획 회의"></label>' +
+      '<div class="new-meeting-date">' + icon('calendar') + '<span>회의 날짜</span><time datetime="' + esc(today) + '">' + esc(today) +
+      '</time></div></div><footer class="dialog-footer"><div class="footer-actions">' + button('취소', 'close') +
+      '<button class="button primary" type="submit">' + icon('plus') + '회의록 만들기</button></div></footer></form>');
+    $('#new-meeting-title').focus();
+  }
+
+  async function saveRecord(values, meeting) {
+    const result = await adapter.saveMeeting(meeting?.id, values, meeting?.updatedAt);
+    acceptSnapshot(result.snapshot);
+    const saved = state.snapshot.meetings.find(item => item.id === result.meetingId);
+    if (!saved) throw new Error('저장된 회의록을 찾을 수 없습니다.');
+    return saved;
+  }
+
+  async function createRecord(title) {
+    await perform(async () => {
+      const saved = await saveRecord({ title, date: localDate(), messages: [] });
+      dialog.close();
+      history.pushState(null, '', '#meetings/' + encodeURIComponent(saved.id));
+      renderPage();
+      $('#chat-message')?.focus();
+      notify('새 회의록을 만들었습니다.');
+    });
+  }
+
+  function refreshChat(editor) {
+    $('#meeting-chat').outerHTML = MeetingChat.render(editor, author, adapter.mode === 'local', false);
+    const log = $('.chat-log');
+    log.scrollTop = log.scrollHeight;
+    $('#chat-message').focus();
+  }
+
+  function showChatError(message) {
+    const error = $('#chat-error');
+    error.textContent = message;
+    error.hidden = false;
+  }
+
+  function replaceMessages(editor, messages) {
+    if (meetingTranscript(messages).length > MEETING_TEXT_LIMIT) {
+      showChatError('회의 전체 메시지는 15,000자 이내로 작성해 주세요.');
+      return;
+    }
+    editor.messages = messages;
+    editor.dirty = true;
+    editor.editingId = null;
+    editor.composer = '';
+    refreshChat(editor);
+  }
+
+  function sendMessage(editor) {
+    const text = $('#chat-message').value.trim();
+    if (!text) {
+      showChatError('메시지를 입력해 주세요.');
+      return;
+    }
+    const messages = editor.editingId
+      ? editor.messages.map(entry => entry.id === editor.editingId ? { ...entry, text } : entry)
+      : [...editor.messages, MeetingChat.message(author || '나', text)];
+    replaceMessages(editor, messages);
+  }
+
+  function editMessage(editor, id) {
+    if (editor.editingId === id) { $('#chat-message').focus(); return; }
+    if (editor.composer.trim()) { notify('작성 중인 메시지를 먼저 전송해 주세요.'); return; }
+    const entry = editor.messages.find(item => item.id === id);
+    if (!entry) return;
+    editor.editingId = id;
+    editor.composer = entry.text;
+    refreshChat(editor);
+  }
+
+  async function saveDiscussion(meeting, editor, analyze) {
+    if (editor.composer.trim() || editor.editingId) {
+      showChatError('작성 중인 메시지를 전송하거나 수정을 마쳐 주세요.');
+      $('#chat-message').focus();
+      return;
+    }
+    if (analyze && !editor.messages.length) {
+      showChatError('분석할 메시지를 한 개 이상 전송해 주세요.');
+      $('#chat-message').focus();
+      return;
+    }
+    await perform(async () => {
+      $('#chat-error').hidden = true;
+      const saved = await saveRecord({
+        title: meeting.title, date: meeting.date, text: meeting.text,
+        messages: editor.dirty ? editor.messages : meeting.messages
+      }, meeting);
+      editors.delete(meeting.id);
+      if (!analyze) {
+        renderPage();
+        notify('회의록을 저장했습니다.');
+        return;
+      }
+
+      analyzingId = saved.id;
+      analysisError = null;
+      renderPage();
+      try {
+        state.analysis = validateAnalysis(await adapter.analyze(saved.id, saved.updatedAt), saved, state.snapshot.tasks);
+        const count = state.analysis.proposals.length;
+        notify(count ? '변경안 ' + count + '건을 분석했습니다.' : '회의록 분석을 마쳤습니다.');
+      } catch (error) {
+        analysisError = { meetingId: saved.id, message: error.message || '회의록 분석에 실패했습니다. 다시 시도해 주세요.' };
+      } finally {
+        analyzingId = null;
+        renderPage();
+      }
+    });
+  }
+
+  document.addEventListener('click', event => {
+    const link = event.target.closest('a[href="#meetings/new"]');
+    if (!link || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    openCreate();
+  });
+
+  dialog.addEventListener('submit', event => {
+    if (event.target.id !== 'new-meeting-form') return;
+    event.preventDefault();
+    if (!state.busy) void createRecord(event.target.elements.title.value.trim());
+  });
+
+  main.addEventListener('submit', event => {
+    if (event.target.id !== 'chat-form') return;
+    event.preventDefault();
+    if (!state.busy) sendMessage(editorFor(route().meeting));
+  });
+
+  main.addEventListener('keydown', event => {
+    if (event.target.id !== 'chat-message' || event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    if (!state.busy) event.target.form.requestSubmit();
+  });
+
+  main.addEventListener('input', event => {
+    const { id, value } = event.target;
+    if (id === 'chat-message') editorFor(route().meeting).composer = value;
+    if (id === 'chat-author') author = value.trim();
+  });
+
+  main.addEventListener('change', event => {
+    if (event.target.id !== 'chat-author') return;
+    const log = $('.chat-log');
+    const scrollTop = log.scrollTop;
+    log.innerHTML = MeetingChat.renderMessages(editorFor(route().meeting).messages, author);
+    log.scrollTop = scrollTop;
+  });
+
+  main.addEventListener('click', event => {
+    const control = event.target.closest('#meeting-chat [data-action]');
+    if (!control || state.busy) return;
+    const meeting = route().meeting;
+    const editor = editorFor(meeting);
+    const { action, value } = control.dataset;
+    if (action === 'save-meeting' || action === 'analyze-meeting') void saveDiscussion(meeting, editor, action === 'analyze-meeting');
+    if (action === 'edit-message') editMessage(editor, value);
+    if (action === 'cancel-edit') {
+      editor.editingId = null;
+      editor.composer = '';
+      refreshChat(editor);
+    }
+    if (action === 'delete-message' && window.confirm('이 메시지를 삭제할까요?')) {
+      editor.messages = editor.messages.filter(entry => entry.id !== value);
+      editor.dirty = true;
+      if (editor.editingId === value) {
+        editor.composer = '';
+        editor.editingId = null;
+      }
+      refreshChat(editor);
+    }
+    if (action === 'sample') {
+      const sample = sampleText.split('\n\n').map(text => MeetingChat.message('샘플 회의', text));
+      if (meetingTranscript([...editor.messages, ...sample]).length > MEETING_TEXT_LIMIT) {
+        showChatError('샘플을 추가하면 15,000자를 초과합니다.');
+        return;
+      }
+      editor.messages = [...editor.messages, ...sample];
+      editor.dirty = true;
+      refreshChat(editor);
+    }
+  });
+
+  return { render, openCreate, activeAnalysis };
+}

@@ -1,62 +1,44 @@
 <!doctype html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#7460d9">
-  <title>MinuteBoard · 프로젝트 워크스페이스</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Set content to /api/v1 to use the HTTP adapter. -->
+  <meta name="minuteboard-api" content="">
+  <meta name="description" content="회의록과 칸반보드를 연결하는 MinuteBoard 프로젝트 워크스페이스">
+  <title>MinuteBoard · Quantum Engine v3</title>
   <link rel="stylesheet" href="styles.css">
-  <script defer src="app.js"></script>
+  <script src="workspace.js" defer></script>
+  <script src="ui/common.js" defer></script>
+  <script src="features/meeting-chat.js" defer></script>
+  <script src="features/meetings.js" defer></script>
+  <script src="features/tasks.js" defer></script>
+  <script src="features/review.js" defer></script>
+  <script src="features/overview.js" defer></script>
+  <script src="app.js" defer></script>
 </head>
 <body>
-  <aside class="sidebar">
-    <a class="brand" href="index.html"><span class="brand-mark">m<span>·</span></span>MinuteBoard</a>
-    <button class="workspace" id="workspace-info"><span class="workspace-icon">M</span><span>나의 워크스페이스<small>Personal workspace</small></span><span class="muted">⌄</span></button>
-    <p class="nav-label">WORKSPACE</p>
-    <nav aria-label="주 메뉴">
-      <button class="nav-item active" data-view="board"><span>▦</span>프로젝트 보드<span class="nav-count">1</span></button>
-      <button class="nav-item" data-view="meetings"><span>▤</span>회의록</button>
-      <button class="nav-item" data-view="history"><span>◷</span>변경 이력<span class="history-dot"></span></button>
+  <aside class="sidebar" id="sidebar" aria-label="워크스페이스 탐색">
+    <a class="brand" href="#dashboard"><span class="brand-icon" data-icon="brand"></span>MinuteBoard</a>
+    <div class="nav-caption">WORKSPACE</div>
+    <nav>
+      <a href="#dashboard" data-nav="dashboard"><span data-icon="grid"></span>Dashboard</a>
+      <a href="#meetings" data-nav="meetings"><span data-icon="note"></span>Meetings &amp; Notes<span class="nav-tail" data-icon="chevron"></span></a>
+      <div id="meeting-nav" class="meeting-nav"></div>
+      <a href="#board" data-nav="board"><span data-icon="board"></span>Kanban Board</a>
+      <a href="#backlog" data-nav="backlog"><span data-icon="list"></span>Backlog</a>
+      <a href="#history" data-nav="history"><span data-icon="history"></span>변경 이력</a>
     </nav>
-    <div class="project-heading"><p class="nav-label">MY PROJECTS</p><span>01</span></div>
-    <button class="project-link" data-view="board"><span class="project-dot"></span>MinuteBoard 개발</button>
-    <div class="sidebar-note"><span>✦</span><strong>회의의 끝이, 업무의 시작.</strong><p>회의에서 나온 결정이<br>다음 업무로 이어지도록.</p></div>
-    <div class="profile"><span class="avatar purple">나</span><div><strong>내 작업 공간</strong><small>로컬 프로토타입</small></div><span class="online-dot"></span></div>
   </aside>
-
-  <div class="app-shell">
-    <header class="topbar"><div class="breadcrumb">워크스페이스 <span>/</span> <strong>MinuteBoard 개발</strong></div><div class="topbar-right"><span class="demo-label"><i></i> UI Preview</span><span class="avatar small purple">나</span></div></header>
-    <main>
-      <section class="page-heading"><div><div class="eyebrow">PROJECT WORKSPACE</div><h1>MinuteBoard 개발 <span class="project-status">진행 중</span></h1><p>회의의 결정사항을 연결하고, 팀의 다음 업무를 함께 관리하세요.</p></div><button class="button primary" id="new-task"><span>＋</span> 새 업무 만들기</button></section>
-
-      <section class="stats" aria-label="프로젝트 현황">
-        <article class="stat"><span class="stat-icon lavender">▦</span><div><p>전체 업무</p><strong id="stat-total">0</strong><small>개의 업무</small></div><span class="stat-caption">프로젝트 전체</span></article>
-        <article class="stat"><span class="stat-icon blue">◴</span><div><p>진행 중</p><strong id="stat-doing">0</strong><small>개의 업무</small></div><span class="stat-caption">차근차근 진행 중</span></article>
-        <article class="stat"><span class="stat-icon green">✓</span><div><p>완료한 업무</p><strong id="stat-done">0</strong><small>개의 업무</small></div><span class="stat-caption" id="completion-rate"></span></article>
-      </section>
-
-      <div class="content-grid">
-        <section class="board-panel">
-          <div class="view-toolbar"><div class="tabs" role="tablist" aria-label="콘텐츠"><button role="tab" aria-selected="true" class="tab active" data-view="board">▦ <span>칸반보드</span></button><button role="tab" aria-selected="false" class="tab" data-view="meetings">▤ <span>회의록</span><span class="tab-count" id="meeting-count">0</span></button><button role="tab" aria-selected="false" class="tab" data-view="history">◷ <span>변경 이력</span></button></div><label class="search"><span>⌕</span><input id="search" type="search" placeholder="업무 검색" aria-label="업무 검색"></label></div>
-          <div class="board-description"><span id="view-description">작은 실행이 모여, 프로젝트가 완성됩니다.</span><span class="members"><span class="avatar tiny purple">대</span><span class="avatar tiny peach">철</span><span class="avatar tiny mint">영</span><small>팀원 3명</small></span></div>
-          <div id="view-content"></div>
-          <div class="board-footer"><span><i class="online-dot"></i> 이 브라우저에 자동 저장됩니다</span><span>함께 만드는 더 나은 업무 흐름</span></div>
-        </section>
-
-        <aside class="analysis-panel">
-          <div class="analysis-title"><span class="ai-icon">✦</span><div><h2>회의에서 업무로</h2><p>결정사항을 놓치지 않는 가장 쉬운 방법</p></div><span class="beta">DEMO</span></div>
-          <div class="steps"><span class="active"><b>1</b> 회의록 입력</span><i></i><span id="review-step"><b>2</b> 변경안 검토</span></div>
-          <form id="analysis-form"><div class="input-label"><label for="meeting-title">회의 제목</label><span>필수</span></div><input id="meeting-title" class="text-input" value="11월 9일 개발팀 정기 회의" required maxlength="100"><div class="input-label"><label for="meeting-text">회의 내용</label><button type="button" class="text-button" id="load-sample">샘플 불러오기 ↗</button></div><textarea id="meeting-text" required placeholder="회의에서 나눈 이야기를 붙여넣어 주세요.&#10;&#10;예: 로그인 API 마감일을 11월 16일로 연기합니다." maxlength="15000"></textarea><div class="editor-footer"><span>텍스트 회의록</span><span id="char-count">0 / 15,000</span></div><button class="button primary analyze-button" type="submit" id="analyze-button">✦ 변경안 확인하기 <span>→</span></button></form>
-          <p class="demo-help">샘플 회의록으로 승인 흐름을 체험하세요.<br>현재 실제 AI 분석은 연결되어 있지 않습니다.</p>
-          <section id="proposals" class="proposals" aria-live="polite"></section>
-          <div class="approval-note"><span>♧</span><p><strong>최종 결정은 언제나 사용자가</strong><br>검토하고 승인한 내용만 보드에 반영됩니다.</p></div>
-        </aside>
-      </div>
-      <footer class="page-footer"><span class="footer-brand">MinuteBoard</span><span>회의를 기록하고, 업무를 연결하다.</span><span>Vanilla JS Prototype · v0.1</span></footer>
-    </main>
+  <div class="shell">
+    <header class="topbar">
+      <button id="sidebar-toggle" class="icon-button menu-toggle" type="button" aria-label="사이드바 전환" aria-controls="sidebar" aria-expanded="false"><span data-icon="panel"></span></button>
+      <div class="project"><span data-icon="folder"></span> Quantum Engine v3</div>
+      <span id="mode" class="mode"></span>
+    </header>
+    <main id="main" class="workspace" aria-busy="true"></main>
   </div>
-
-  <dialog id="task-dialog"><form id="task-form"><div class="dialog-heading"><h2 id="dialog-title">새 업무 만들기</h2><button type="button" class="icon-button" id="close-dialog" aria-label="닫기">×</button></div><label for="task-title">업무명</label><input class="text-input" id="task-title" required maxlength="100"><label for="task-description">설명</label><textarea id="task-description" maxlength="1000"></textarea><div class="form-row"><div><label for="task-owner">담당자</label><input class="text-input" id="task-owner" maxlength="30" placeholder="미지정"></div><div><label for="task-date">마감일</label><input class="text-input" type="date" id="task-date"></div></div><label for="task-status">상태</label><select class="text-input" id="task-status"><option value="todo">할 일</option><option value="doing">진행 중</option><option value="done">완료</option></select><div class="dialog-actions"><button type="button" class="button danger" id="delete-task" hidden>업무 삭제</button><button type="submit" class="button primary">저장하기</button></div></form></dialog>
-  <div class="toast" id="toast" role="status" hidden></div>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
 </body>
 </html>
