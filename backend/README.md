@@ -9,7 +9,7 @@ Node.js 20.19 이상과 npm, Docker Compose를 사용합니다. 별도로 설치
 ```sh
 cd backend
 npm ci
-cp .env.example .env
+cp -n .env.example .env
 docker compose up -d --wait
 npx prisma generate
 npx prisma migrate deploy
@@ -29,11 +29,19 @@ npm run start:dev
 - 회의록과 업무 버전 확인, 승인 재요청 차단, 충돌 시 HTTP `409`
 - NestJS가 제공하는 화면에서 API 모드 자동 설정. Chrome AI를 선택하면 회의 요약은 브라우저에서 실행
 
-Prisma 모델은 `Project`, `Meeting`, `Task`, `TaskHistory`, `Analysis`이며, 각 레코드의 ID와 프로젝트 연결은 컬럼으로, 화면과 교환하는 업무·회의록 세부 값은 JSONB로 저장합니다. 검증과 샘플 분석 규칙은 `frontend/workspace.js`를 로컬 모드와 공유합니다. 백엔드를 배포할 때 `frontend/`도 저장소 구조에 맞춰 함께 배치합니다.
+프로젝트 작업에 사용하는 Prisma 모델은 `Project`, `Meeting`, `Task`, `TaskHistory`, `Analysis`입니다. `User`, `OAuthIdentity`, `ProjectMember`, `Team`, `TeamMember`의 관계도 마이그레이션에 포함되어 있습니다. 프로젝트 작업에서 각 레코드의 ID와 프로젝트 연결은 컬럼으로, 화면과 교환하는 업무·회의록 세부 값은 JSONB로 저장합니다. 검증과 샘플 분석 규칙은 `frontend/workspace.js`를 로컬 모드와 공유합니다. 백엔드를 배포할 때 `frontend/`도 저장소 구조에 맞춰 함께 배치합니다.
+
+HTTP 라우트는 `projects/`, `meetings/`, `tasks/`, `analyses/` 모듈에 있습니다. `chat/` 모듈은 같은 주소의 `/ws/chat`에서 회의별 구독과 메시지 변경을 처리합니다. 변경을 저장한 뒤 이벤트를 전송하고, 재연결한 클라이언트에는 최신 회의 데이터를 전달합니다. 현재 채팅의 표시 이름은 각 사용자가 입력합니다.
 
 요청·응답 형식은 [프런트엔드 API 계약](../frontend/README.md#백엔드-연동-계약)을 참고하세요. 자연어 업무 추출을 위한 서버 LLM, 소셜 로그인, 프로젝트 생성 화면, 회원·팀 관리 API와 권한 검증은 후속 범위입니다.
 
 개발 모드와 디버그 모드는 `.nest-dev/`에 컴파일합니다. 일반 빌드와 운영 실행은 `dist/`를 사용합니다.
+
+## 서버 LLM 연동 지점
+
+`POST /api/v1/projects/quantum-engine-v3/meetings/{id}/analysis`가 저장된 회의 버전을 분석하고, 결과를 `Analysis`에 보관합니다. 다음 단계에서는 현재의 샘플 분석 호출을 LLM 분석기로 연결합니다. 프런트에 반환하는 분석 형식과 승인 API는 기존 계약을 사용합니다.
+
+분석기는 저장된 회의 원문과 프로젝트 업무를 받아 요약과 변경안을 생성합니다. 응답 검증, 업무 카드 반영, 이력 기록은 서버가 담당하고, 사용자가 승인한 변경만 적용합니다. 준비할 입출력과 평가 사례는 [LLM README](../LLM/README.md)에 있습니다.
 
 ## 빌드 및 테스트
 
