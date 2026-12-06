@@ -7,6 +7,84 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
   let author = '나';
   let analyzingId = null;
   let analysisError;
+  const live = Boolean(adapter.openChat);
+  let chat;
+  let chatMeetingId;
+  let chatStatus = '채팅 연결 중';
+
+  function refreshMeetingView() {
+    const active = document.activeElement;
+    const field = ['chat-message', 'chat-author'].includes(active?.id) ? active : null;
+    const selection = field ? [field.selectionStart, field.selectionEnd] : null;
+    const participantsOpen = Boolean($('.chat-participants')?.open);
+    const log = $('.chat-log');
+    const nearBottom = !log || log.scrollHeight - log.clientHeight - log.scrollTop < 32;
+    const scrollTop = log?.scrollTop ?? 0;
+    renderPage();
+    if (field) {
+      const replacement = document.getElementById(field.id);
+      replacement?.focus({ preventScroll: true });
+      if (selection[0] !== null) replacement?.setSelectionRange(...selection);
+    }
+    if (participantsOpen && $('.chat-participants')) $('.chat-participants').open = true;
+    const nextLog = $('.chat-log');
+    if (nextLog) nextLog.scrollTop = nearBottom ? nextLog.scrollHeight : scrollTop;
+  }
+
+  function receiveMeeting(meeting) {
+    const index = state.snapshot.meetings.findIndex(item => item.id === meeting.id);
+    if (index < 0 || state.snapshot.meetings[index].updatedAt >= meeting.updatedAt) return;
+    state.snapshot.meetings[index] = meeting;
+    editorFor(meeting).messages = MeetingChat.read(meeting);
+    if (state.busy || dialog.open) {
+      const log = $('.chat-log');
+      if (log && route().meeting?.id === meeting.id) log.innerHTML = MeetingChat.renderMessages(editorFor(meeting).messages, author);
+    } else if (route().meeting?.id === meeting.id) refreshMeetingView();
+  }
+
+  function connect(meetingId) {
+    if (!live || chatMeetingId === meetingId) return;
+    chat?.close();
+    chat = null;
+    chatMeetingId = meetingId;
+    if (!meetingId) return;
+    chat = adapter.openChat(meetingId, {
+      onMeeting: receiveMeeting,
+      onDelete(id) {
+        state.snapshot.meetings = state.snapshot.meetings.filter(meeting => meeting.id !== id);
+        editors.delete(id);
+        renderPage();
+        notify('회의록이 삭제되었습니다.');
+      },
+      onStatus(status) {
+        chatStatus = status;
+        const element = $('.chat-status');
+        if (element) element.textContent = status;
+      }
+    });
+  }
+
+  async function changeMessage(editor, command, clearComposer) {
+    if (editor.sending) return;
+    if (!chat) { showChatError('채팅 서버에 연결하는 중입니다.'); return; }
+    const meetingId = chatMeetingId;
+    editor.sending = true;
+    const oldComposer = editor.composer;
+    const oldEditing = editor.editingId;
+    try {
+      const saved = await chat.change(command);
+      if (clearComposer && editor.composer === oldComposer && editor.editingId === oldEditing) {
+        editor.composer = '';
+        editor.editingId = null;
+      }
+      receiveMeeting(saved);
+      if (route().meeting?.id === meetingId) refreshMeetingView();
+    } catch (error) {
+      if (route().meeting?.id === meetingId) showChatError(error.message);
+    } finally {
+      editor.sending = false;
+    }
+  }
 
   function activeAnalysis(meeting) {
     const { analysis } = state;
@@ -35,7 +113,7 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
       (pending && !analyzing ? '<div class="analysis-banner"><span class="hero-icon compact">' + icon('sparkle') +
         '</span><span><strong>변경사항 제안 ' + pending + '건</strong> · 칸반에 반영할 항목을 선택하세요.</span>' +
         button('검토하기', 'review', 'accent') + '</div>' : '') + '</section><div class="meeting-layout">' +
-      MeetingChat.render(editor, author, state.engine === 'sample', analyzing) +
+      MeetingChat.render(editor, author, state.engine === 'sample', analyzing, live ? chatStatus : null) +
       '<article class="panel notes-panel" aria-label="정리된 회의록" aria-busy="' + analyzing +
       '"><div class="notes-meta"><span>' + icon('calendar') + esc(meeting.date) + '</span>' +
       badge(analyzing ? '분석 중' : error ? '분석 실패' : result ? (result.engine === 'chrome' ? 'Chrome AI 요약' : result.engine === 'sample' ? '샘플 분석' : 'AI 분석 완료') : '분석 대기') +
@@ -98,7 +176,7 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
   }
 
   function refreshChat(editor) {
-    $('#meeting-chat').outerHTML = MeetingChat.render(editor, author, state.engine === 'sample', false);
+    $('#meeting-chat').outerHTML = MeetingChat.render(editor, author, state.engine === 'sample', false, live ? chatStatus : null);
     const log = $('.chat-log');
     log.scrollTop = log.scrollHeight;
     $('#chat-message').focus();
@@ -128,6 +206,13 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
       showChatError('메시지를 입력해 주세요.');
       return;
     }
+    if (live) {
+      const command = editor.editingId
+        ? { action: 'edit', id: editor.editingId, original: editor.original, text }
+        : { action: 'send', ...MeetingChat.message(author || '나', text) };
+      void changeMessage(editor, command, true);
+      return;
+    }
     const messages = editor.editingId
       ? editor.messages.map(entry => entry.id === editor.editingId ? { ...entry, text } : entry)
       : [...editor.messages, MeetingChat.message(author || '나', text)];
@@ -140,11 +225,16 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
     const entry = editor.messages.find(item => item.id === id);
     if (!entry) return;
     editor.editingId = id;
+    editor.original = entry.text;
     editor.composer = entry.text;
     refreshChat(editor);
   }
 
   async function saveDiscussion(meeting, editor, analyze) {
+    if (editor.sending) {
+      showChatError('메시지를 저장하는 중입니다.');
+      return;
+    }
     if (editor.composer.trim() || editor.editingId) {
       showChatError('작성 중인 메시지를 전송하거나 수정을 마쳐 주세요.');
       $('#chat-message').focus();
@@ -157,7 +247,7 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
     }
     await perform(async () => {
       $('#chat-error').hidden = true;
-      const saved = await saveRecord({
+      const saved = live ? meeting : await saveRecord({
         title: meeting.title, date: meeting.date, text: meeting.text,
         messages: editor.dirty ? editor.messages : meeting.messages
       }, meeting);
@@ -276,6 +366,11 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
       refreshChat(editor);
     }
     if (action === 'delete-message' && window.confirm('이 메시지를 삭제할까요?')) {
+      if (live) {
+        const entry = editor.messages.find(message => message.id === value);
+        if (entry) void changeMessage(editor, { action: 'delete', id: value, original: entry.text }, editor.editingId === value);
+        return;
+      }
       editor.messages = editor.messages.filter(entry => entry.id !== value);
       editor.dirty = true;
       if (editor.editingId === value) {
@@ -296,5 +391,5 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
     }
   });
 
-  return { render, openCreate, activeAnalysis };
+  return { render, openCreate, activeAnalysis, connect };
 }

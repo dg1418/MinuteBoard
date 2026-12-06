@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import { WsAdapter } from '@nestjs/platform-ws';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,6 +11,7 @@ async function bootstrap() {
   const envFile = join(__dirname, '../.env');
   if (existsSync(envFile)) loadEnvFile(envFile);
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  app.useWebSocketAdapter(new WsAdapter(app));
   app.useStaticAssets(frontendRoot, { index: false, redirect: false });
   app.enableShutdownHooks();
   await app.listen(

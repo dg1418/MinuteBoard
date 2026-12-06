@@ -1,5 +1,5 @@
 // The prototype uses the same validation and approval rules in both modes.
-interface RecordData {
+export interface RecordData {
   id: string;
   [key: string]: unknown;
 }

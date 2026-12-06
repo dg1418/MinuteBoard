@@ -325,36 +325,9 @@ const MinuteBoard = (() => {
     };
   }
 
-  function makeHttp(base, fetcher = globalThis.fetch) {
-    const route = base.replace(/\/+$/, '') + '/projects/' + PROJECT;
-    async function request(path, method = 'GET', payload) {
-      const response = await fetcher(route + path, {
-        method, headers: payload === undefined ? { Accept: 'application/json' }
-          : { Accept: 'application/json', 'Content-Type': 'application/json' },
-        body: payload === undefined ? undefined : JSON.stringify(payload)
-      });
-      const data = await response.json().catch(() => null);
-      check(response.ok, typeof data?.message === 'string' ? data.message : '서버 요청 실패 (' + response.status + ')');
-      check(data && typeof data === 'object', '서버 응답에 JSON 데이터가 없습니다.');
-      return data;
-    }
-    return {
-      mode: 'http', persistent: true,
-      snapshot: () => request(''),
-      saveMeeting: (target, values, version) => request('/meetings' + (target ? '/' + encodeURIComponent(target) : ''),
-        target ? 'PATCH' : 'POST', { ...validateMeeting(values), ...(target ? { version } : {}) }),
-      deleteMeeting: (target, version) => request('/meetings/' + encodeURIComponent(target), 'DELETE', { version }),
-      analyze: (target, version) => request('/meetings/' + encodeURIComponent(target) + '/analysis', 'POST', { version }),
-      saveTask: (target, values, version) => request('/tasks' + (target ? '/' + encodeURIComponent(target) : ''),
-        target ? 'PATCH' : 'POST', { ...validateTask(values), ...(target ? { version } : {}) }),
-      deleteTask: (target, version) => request('/tasks/' + encodeURIComponent(target), 'DELETE', { version }),
-      resolve: (target, payload) => request('/analyses/' + encodeURIComponent(target) + '/resolve', 'POST', payload)
-    };
-  }
-
   return {
     WorkspaceError, PROJECT, KEY, STATUSES, PRIORITIES, FIELDS, fields, taskDefaults, validateTask, validateAnalysis,
-    makeLocal, makeHttp, localDate, sampleText: firstMeeting, sampleMessages, meetingTranscript, MEETING_TEXT_LIMIT
+    makeLocal, validateMeeting, localDate, sampleText: firstMeeting, sampleMessages, meetingTranscript, MEETING_TEXT_LIMIT
   };
 })();
 

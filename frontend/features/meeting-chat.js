@@ -54,7 +54,7 @@ const MeetingChat = (() => {
       '</span><strong>첫 메시지를 보내세요</strong><p>논의할 주제나 회의에서 나온 이야기를 남겨보세요.</p></li>';
   }
 
-  function render(editor, author, local, analyzing) {
+  function render(editor, author, local, analyzing, liveStatus) {
     const ownName = author || '나';
     const others = [...new Set(editor.messages.filter(entry => entry.createdAt && entry.author !== ownName).map(entry => entry.author))];
     const avatars = others.slice(0, 3).map(name => '<span class="chat-participant-avatar" title="' + esc(name) + '">' +
@@ -63,7 +63,7 @@ const MeetingChat = (() => {
     const count = meetingTranscript(editor.messages).length;
     return '<section class="panel editor-panel" id="meeting-chat" aria-labelledby="chat-title"><header class="chat-header">' +
       '<div class="chat-heading"><span class="chat-heading-icon">' + icon('chat') + '</span><div><h2 id="chat-title">회의 채팅</h2>' +
-      '<span class="chat-status' + (editor.dirty ? ' chat-status-dirty">저장 전' : '">저장됨') + '</span></div></div>' +
+      '<span class="chat-status' + (liveStatus ? '" role="status">' + esc(liveStatus) : editor.dirty ? ' chat-status-dirty">저장 전' : '">저장됨') + '</span></div></div>' +
       '<details class="chat-participants"><summary>' +
       (avatars ? '<span class="chat-participant-stack" aria-hidden="true">' + avatars + extra + '</span>' : icon('person')) +
       '<span>참여자 ' + (others.length + 1) + '명</span>' + icon('chevron') +
@@ -83,7 +83,7 @@ const MeetingChat = (() => {
       '</form><p id="chat-error" class="error chat-error" role="alert" hidden></p><div class="editor-meta"><span>' +
       count.toLocaleString('ko-KR') + ' / ' + MEETING_TEXT_LIMIT.toLocaleString('ko-KR') +
       '</span>' + (local ? button('샘플 메시지 추가', 'sample', 'text-button') : '') +
-      '</div><div class="editor-actions">' + button('회의록 저장', 'save-meeting', 'secondary', 'check') +
+      '</div><div class="editor-actions">' + (liveStatus ? '' : button('회의록 저장', 'save-meeting', 'secondary', 'check')) +
       '<button class="button primary" data-action="analyze-meeting" type="button"' + (analyzing ? ' disabled' : '') + '>' + icon('sparkle') +
       (analyzing ? '분석 중…' : '저장하고 분석') + '</button></div>' +
       (local ? '<details class="sample-help"><summary>로컬 분석 입력 형식</summary><p>메시지에 <code>신규 | 업무명 | 담당자=철수</code>, <code>변경 | #AUTH-101 | 마감일=2026-11-03</code>, <code>완료 | #업무ID</code>를 한 줄씩 넣어 업무 변경안을 확인할 수 있습니다. 결정과 액션은 <code>결정:</code>, <code>액션:</code>으로 시작합니다.</p></details>' : '') +

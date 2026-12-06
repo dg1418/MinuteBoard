@@ -3,7 +3,7 @@
 (() => {
   const { $, esc, icon, meetingHref } = BoardUI;
   const apiBase = $('meta[name="minuteboard-api"]').content.trim();
-  const adapter = apiBase ? MinuteBoard.makeHttp(apiBase) : MinuteBoard.makeLocal();
+  const adapter = apiBase ? WorkspaceAPI.makeHttp(apiBase) : MinuteBoard.makeLocal();
   const main = $('#main');
   const dialog = $('#dialog');
   const state = { snapshot: null, analysis: null, busy: false, engine: apiBase ? 'http' : 'sample' };
@@ -52,6 +52,13 @@
     if (!data || !['meetings', 'tasks', 'history'].every(key => Array.isArray(data[key]))) {
       throw new Error('프로젝트 응답 형식이 올바르지 않습니다.');
     }
+    if (state.snapshot && adapter.mode === 'http') {
+      const current = new Map(state.snapshot.meetings.map(meeting => [meeting.id, meeting]));
+      data = { ...data, meetings: data.meetings.map(meeting => {
+        const latest = current.get(meeting.id);
+        return latest && latest.updatedAt > meeting.updatedAt ? latest : meeting;
+      }) };
+    }
     state.snapshot = data;
     updateEngineLabel();
   }
@@ -84,6 +91,7 @@
       '<a href="' + meetingHref(item.id) + '"' + (view === 'meetings' && meeting?.id === item.id ? ' aria-current="page"' : '') +
       '><span class="dot"></span><span>' + esc(item.title) + '<small>' + esc(item.date) + '</small></span></a>').join('');
     main.innerHTML = '<p id="page-error" class="error" role="alert" hidden></p>' + views[view](meeting);
+    meetings.connect(view === 'meetings' ? meeting?.id : undefined);
   }
 
   function renderRoute() {

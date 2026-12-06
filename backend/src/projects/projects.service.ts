@@ -2,9 +2,12 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  NotFoundException,
   OnModuleDestroy,
 } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
+import { EventEmitter } from 'node:events';
+import type { ChatCommand, ChatMessage } from '../chat/chat-message';
 import { isDeepStrictEqual } from 'node:util';
 import { AnalysisData, Snapshot, workspace } from './workspace';
 
@@ -25,6 +28,7 @@ type Row = { data: Prisma.JsonValue };
 @Injectable()
 export class ProjectsService implements OnModuleDestroy {
   private readonly db = new PrismaClient();
+  readonly meetingChanges = new EventEmitter();
   private readonly projectId = workspace.PROJECT;
 
   onModuleDestroy() {
@@ -133,16 +137,21 @@ export class ProjectsService implements OnModuleDestroy {
     return this.transaction(async (_tx, snapshot) => snapshot);
   }
 
-  saveMeeting(id: string | null, body: unknown, version?: string) {
-    return this.transaction(async (tx, before) => {
+  async saveMeeting(id: string | null, body: unknown, version?: string) {
+    const result = await this.transaction(async (tx, before) => {
       const result = await this.adapter(before).saveMeeting(id, body, version);
       await this.persist(tx, before, result.snapshot);
       return result;
     });
+    const meeting = result.snapshot.meetings.find(
+      (row) => row.id === result.meetingId,
+    );
+    if (meeting) this.meetingChanges.emit('updated', meeting);
+    return result;
   }
 
-  deleteMeeting(id: string, version: string) {
-    return this.transaction(async (tx, before) => {
+  async deleteMeeting(id: string, version: string) {
+    const result = await this.transaction(async (tx, before) => {
       const result = await this.adapter(before).deleteMeeting(id, version);
       await this.persist(tx, before, result);
       await tx.analysis.deleteMany({
@@ -150,6 +159,78 @@ export class ProjectsService implements OnModuleDestroy {
       });
       return result;
     });
+    this.meetingChanges.emit('deleted', id);
+    return result;
+  }
+
+  private findMeeting(snapshot: Snapshot, id: string) {
+    const meeting = snapshot.meetings.find((row) => row.id === id);
+    if (!meeting) throw new NotFoundException('회의록을 찾을 수 없습니다.');
+    return meeting as RecordData & {
+      title: string;
+      date: string;
+      text: string;
+      updatedAt: string;
+      messages?: ChatMessage[];
+    };
+  }
+
+  async getMeeting(id: string) {
+    return this.findMeeting(await this.snapshot(), id);
+  }
+
+  async changeMessage(id: string, command: ChatCommand) {
+    const meeting = await this.transaction(async (tx, before) => {
+      const meeting = this.findMeeting(before, id);
+      const messages = [
+        ...(meeting.messages ??
+          (meeting.text.trim()
+            ? [
+                {
+                  id: 'legacy-record',
+                  author: '회의 기록',
+                  text: meeting.text,
+                  createdAt: null,
+                },
+              ]
+            : [])),
+      ];
+      const index = messages.findIndex((entry) => entry.id === command.id);
+      if (command.action === 'send') {
+        if (index >= 0) {
+          const existing = messages[index];
+          if (
+            existing.author === command.author &&
+            existing.text === command.text
+          )
+            return meeting;
+          throw new ConflictException('이미 사용된 메시지 ID입니다.');
+        }
+        messages.push({
+          id: command.id,
+          author: command.author,
+          text: command.text,
+          createdAt: new Date().toISOString(),
+        });
+      } else {
+        if (index < 0 || messages[index].text !== command.original) {
+          throw new ConflictException(
+            '메시지가 먼저 변경되었습니다. 최신 대화를 확인해 주세요.',
+          );
+        }
+        if (command.action === 'delete') messages.splice(index, 1);
+        else messages[index] = { ...messages[index], text: command.text };
+      }
+      const { snapshot } = await this.adapter(before).saveMeeting(
+        id,
+        { ...meeting, messages },
+        meeting.updatedAt,
+      );
+      await this.storeRows(tx.meeting, before.meetings, snapshot.meetings);
+      return this.findMeeting(snapshot, id);
+    });
+    this.meetingChanges.emit('updated', meeting);
+    return meeting;
   }
 
   saveTask(id: string | null, body: unknown, version?: string) {

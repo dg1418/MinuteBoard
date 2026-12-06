@@ -2,7 +2,8 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { makeLocal, makeHttp, validateAnalysis, fields, taskDefaults } = require('../workspace.js');
+const { makeLocal, validateAnalysis, fields, taskDefaults } = require('../workspace.js');
+const { makeHttp } = require('../api/workspace-api.js');
 
 function setup(legacy) {
   const data = new Map(legacy ? [['minuteboard.prototype.v1', JSON.stringify(legacy)]] : []);
