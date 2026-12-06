@@ -174,3 +174,90 @@ test('HTTP chat writes carry both the transcript and author metadata', async () 
     [base + '/chat-1/analysis', 'POST', { version: 'saved-version' }]
   ]);
 });
+
+test('meeting deletion checks the version and preserves approved work and its history', async () => {
+  const { app, storage } = setup();
+  const analysis = await analyze(app, 'sprint-planning');
+  const approved = analysis.proposals.map(({ id, after }) => ({ id, after }));
+  const snapshot = await app.resolve(analysis.id, { approved });
+  const meeting = snapshot.meetings.find(item => item.id === analysis.meetingId);
+  await assert.rejects(app.deleteMeeting(meeting.id, 'stale-version'), /회의록이 변경되었습니다/);
+  assert.deepEqual(await app.snapshot(), snapshot);
+  const pending = await analyze(app, meeting.id);
+  const deleted = await app.deleteMeeting(meeting.id, meeting.updatedAt);
+  assert.ok(!deleted.meetings.some(item => item.id === meeting.id));
+  assert.deepEqual(deleted.tasks, snapshot.tasks);
+  assert.deepEqual(deleted.history, snapshot.history);
+  assert.deepEqual(await makeLocal(storage, null).snapshot(), deleted);
+  await assert.rejects(app.resolve(pending.id, { approved: [] }), /만료되었습니다/);
+});
+
+test('Chrome analysis translates Korean locally and cleans up all browser models', async t => {
+  const { analyze: summarize } = require('../features/chrome-analysis.js');
+  const destroyed = [];
+  const model = (name, methods) => ({
+    availability: async () => 'available',
+    create: async () => ({ ...methods, destroy: () => destroyed.push(name) })
+  });
+  const original = { Summarizer: globalThis.Summarizer, Translator: globalThis.Translator };
+  t.after(() => {
+    for (const [name, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  });
+  globalThis.Summarizer = model('summary', {
+    summarize: async text => {
+      assert.equal(text, 'Minji: Release on Friday.');
+      return 'Friday release';
+    }
+  });
+  globalThis.Translator = {
+    availability: async () => 'available',
+    async create({ sourceLanguage }) {
+      return {
+        async translate(text) {
+          if (sourceLanguage === 'ko') {
+            assert.equal(text, '민지: 금요일에 배포합니다.');
+            return 'Minji: Release on Friday.';
+          }
+          assert.equal(text, 'Friday release');
+          return '금요일 배포';
+        },
+        destroy: () => destroyed.push(sourceLanguage)
+      };
+    }
+  };
+  const text = '금요일에 배포합니다.';
+  const result = await summarize({
+    id: 'meeting', updatedAt: 'version', text, messages: [{ author: '민지', text }]
+  });
+  assert.equal(result.summary, '금요일 배포');
+  assert.deepEqual(result.proposals, []);
+  assert.deepEqual(destroyed.sort(), ['en', 'ko', 'summary']);
+});
+
+test('Chrome analysis reports the stalled model after download reaches 100 percent', async () => {
+  const { readFileSync } = require('node:fs');
+  const { runInNewContext } = require('node:vm');
+  const progress = [];
+  const context = {
+    module: { exports: {} },
+    AbortController,
+    setTimeout: callback => setTimeout(callback, 5),
+    clearTimeout,
+    Summarizer: {
+      availability: async () => 'downloadable',
+      create: ({ monitor }) => {
+        monitor({ addEventListener: (_, listener) => listener({ loaded: 1, total: 1 }) });
+        return new Promise(() => {});
+      }
+    }
+  };
+  runInNewContext(readFileSync(require.resolve('../features/chrome-analysis.js'), 'utf8'), context);
+  await assert.rejects(
+    context.module.exports.analyze({ text: 'We will release on Friday.' }, message => progress.push(message)),
+    /회의 요약 준비 단계.*시간이 초과/
+  );
+  assert.match(progress.at(-1), /다운로드 완료.*세션 시작 중/);
+});

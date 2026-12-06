@@ -9,10 +9,10 @@ const MinuteBoard = (() => {
   const PRIORITIES = { low: '낮음', normal: '보통', high: '긴급' };
   const FIELDS = {
     title: '업무명', description: '설명', assignee: '담당자', dueDate: '마감일',
-    status: '상태', priority: '우선순위', tag: '태그'
+    status: '상태', priority: '우선순위', tag: '태그', storyPoints: '스토리 포인트'
   };
   const limits = { title: 120, description: 2000, assignee: 60, tag: 30 };
-  const taskDefaults = { title: '', description: '', assignee: '', dueDate: '', status: 'todo', priority: 'normal', tag: '' };
+  const taskDefaults = { title: '', description: '', assignee: '', dueDate: '', status: 'todo', priority: 'normal', tag: '', storyPoints: null };
   const now = () => new Date().toISOString();
   const id = () => globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2);
   const check = (condition, message) => { if (!condition) throw new Error(message); };
@@ -20,9 +20,9 @@ const MinuteBoard = (() => {
     && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
   const localDate = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
   const copy = value => structuredClone(value);
-  const fields = task => Object.fromEntries(Object.keys(FIELDS).map(key => [key, task[key]]));
+  const fields = task => Object.fromEntries(Object.keys(FIELDS).map(key => [key, key === 'storyPoints' ? task[key] ?? null : task[key]]));
   const matchTitle = title => title.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
-  const sameValues = (left, right) => Object.keys(FIELDS).every(key => left[key] === right[key]);
+  const sameValues = (left, right) => Object.keys(FIELDS).every(key => (left[key] ?? null) === (right[key] ?? null));
 
   const initialTime = '2026-10-27T01:00:00.000Z';
   const sampleTasks = [
@@ -35,7 +35,7 @@ const MinuteBoard = (() => {
     ['DEV-098', '스프린트 킥오프 및 요구사항 정의', '전체 개발팀 아키텍처 싱크업 및 마일스톤 정리', '전체', '', 'done', '환경설정', 'normal'],
     ['DB-299', '유저 스키마 마이그레이션 v2', 'PostgreSQL 인덱스 최적화 및 복합 키 파티셔닝 적용', '철수', '', 'done', 'DB 설계', 'normal']
   ].map(([id, title, description, assignee, dueDate, status, tag, priority]) => ({
-    id, title, description, assignee, dueDate, status, tag, priority, createdAt: initialTime, updatedAt: initialTime
+    id, title, description, assignee, dueDate, status, tag, priority, storyPoints: id === 'AUTH-101' ? 5 : null, createdAt: initialTime, updatedAt: initialTime
   }));
 
   const firstMeeting = '결정: 인증 서비스 작업을 스프린트에 등록한다.\n\n신규 | 회원가입 API | 담당자=철수 | 태그=회원체계 | 설명=필수 약관 동의 내역 저장 및 중복 이메일 유효성 검증\n\n액션: 프런트엔드 연동 일정과 API 명세를 공유한다.';
@@ -95,6 +95,8 @@ const MinuteBoard = (() => {
     check(values.dueDate === '' || validDate(values.dueDate), '마감일을 확인해 주세요.');
     check(Object.hasOwn(STATUSES, values.status), '지원하는 상태를 선택해 주세요.');
     check(Object.hasOwn(PRIORITIES, values.priority), '지원하는 우선순위를 선택해 주세요.');
+    const points = values.storyPoints;
+    check(points == null || (Number.isSafeInteger(points) && points >= 0), '스토리 포인트는 0 이상의 정수로 입력해 주세요.');
     return fields(values);
   }
 
@@ -272,6 +274,14 @@ const MinuteBoard = (() => {
         });
         return { meetingId, snapshot };
       },
+      deleteMeeting(target, expectedVersion) {
+        return mutate(draft => {
+          const meeting = draft.meetings.find(item => item.id === target);
+          check(meeting && meeting.updatedAt === expectedVersion, '회의록이 변경되었습니다. 새로고침 후 다시 시도해 주세요.');
+          draft.meetings = draft.meetings.filter(item => item.id !== target);
+          if (analysis?.meetingId === target) analysis = null;
+        });
+      },
       async analyze(meetingId, meetingVersion) {
         const { meetings, tasks } = read();
         const meeting = meetings.find(item => item.id === meetingId);
@@ -332,6 +342,7 @@ const MinuteBoard = (() => {
       snapshot: () => request(''),
       saveMeeting: (target, values, version) => request('/meetings' + (target ? '/' + encodeURIComponent(target) : ''),
         target ? 'PATCH' : 'POST', { ...validateMeeting(values), ...(target ? { version } : {}) }),
+      deleteMeeting: (target, version) => request('/meetings/' + encodeURIComponent(target), 'DELETE', { version }),
       analyze: (target, version) => request('/meetings/' + encodeURIComponent(target) + '/analysis', 'POST', { version }),
       saveTask: (target, values, version) => request('/tasks' + (target ? '/' + encodeURIComponent(target) : ''),
         target ? 'PATCH' : 'POST', { ...validateTask(values), ...(target ? { version } : {}) }),

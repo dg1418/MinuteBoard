@@ -21,9 +21,8 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
   }
 
   function render(meeting) {
-    const create = '<a href="#meetings/new" class="button secondary new-meeting">' + icon('plus') + '새 회의록</a>';
     if (!meeting) return '<section class="meeting-header panel"><div class="meeting-heading"><h1>회의록</h1>' +
-      create + '</div>' + empty('새 회의록을 만들거나 목록에서 회의록을 선택하세요.') + '</section>';
+      '</div>' + empty('새 회의록을 만들거나 목록에서 회의록을 선택하세요.') + '</section>';
     const editor = editorFor(meeting);
     const analyzing = analyzingId === meeting.id;
     const error = analysisError?.meetingId === meeting.id ? analysisError.message : '';
@@ -32,23 +31,30 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
     return '<section class="meeting-header panel"><div class="meeting-heading"><span class="hero-icon">' + icon('chat') +
       '</span><div><div class="title-line"><h1>' + esc(meeting.title) + '</h1>' + badge(esc(meeting.date)) +
       '</div><div class="meeting-meta">' + (meeting.text ? '마지막 저장 · ' + formatTime(meeting.updatedAt) : '새 회의록을 열었습니다.') +
-      '</div></div>' + create + '</div>' +
+      '</div></div>' + button('회의록 삭제', 'confirm-meeting-delete', 'danger meeting-delete') + '</div>' +
       (pending && !analyzing ? '<div class="analysis-banner"><span class="hero-icon compact">' + icon('sparkle') +
         '</span><span><strong>변경사항 제안 ' + pending + '건</strong> · 칸반에 반영할 항목을 선택하세요.</span>' +
         button('검토하기', 'review', 'accent') + '</div>' : '') + '</section><div class="meeting-layout">' +
-      MeetingChat.render(editor, author, adapter.mode === 'local', analyzing) +
+      MeetingChat.render(editor, author, state.engine === 'sample', analyzing) +
       '<article class="panel notes-panel" aria-label="정리된 회의록" aria-busy="' + analyzing +
       '"><div class="notes-meta"><span>' + icon('calendar') + esc(meeting.date) + '</span>' +
-      badge(analyzing ? '분석 중' : error ? '분석 실패' : result ? (adapter.mode === 'local' ? '샘플 분석' : 'AI 분석 완료') : '분석 대기') +
+      badge(analyzing ? '분석 중' : error ? '분석 실패' : result ? (result.engine === 'chrome' ? 'Chrome AI 요약' : result.engine === 'sample' ? '샘플 분석' : 'AI 분석 완료') : '분석 대기') +
       '</div><div class="cover"><span>' + icon('folder') + 'Sprint Architecture</span></div><div class="notes-title"><span class="document-icon">' +
       icon('note') + '</span><h2>' + esc(meeting.title) + ' 회의록</h2></div>' +
       (error ? '<p class="error" role="alert">' + esc(error) + '</p>' : '') +
-      (analyzing ? '<div class="note-summary" role="status"><h3>회의 내용을 정리하고 있습니다</h3><p>요약, 결정사항 및 액션 아이템을 정리하는 중입니다.</p></div>'
+      (analyzing ? '<div class="note-summary" role="status"><h3>회의 내용을 정리하고 있습니다</h3><p id="analysis-progress">회의 내용을 분석하는 중입니다.</p></div>'
         : renderNotes(result, pending)) + '</article></div>';
   }
 
   function renderNotes(result, pending) {
-    if (!result) return '<div class="note-summary"><h3>정리된 회의록</h3><p>회의 채팅에 메시지를 남긴 뒤 <strong>저장하고 분석</strong>을 누르면 여기에 요약, 결정사항, 액션 아이템이 표시됩니다.</p></div>';
+    if (!result) {
+      const output = state.engine === 'chrome' ? '회의 요약이' : '요약, 결정사항, 액션 아이템이';
+      return '<div class="note-summary"><h3>정리된 회의록</h3><p>회의 채팅에 메시지를 남긴 뒤 <strong>저장하고 분석</strong>을 누르면 여기에 ' +
+        output + ' 표시됩니다.</p></div>';
+    }
+    if (result.engine === 'chrome') {
+      return '<div class="note-summary"><h3>회의 요약</h3><p class="preserve-lines">' + esc(result.summary) + '</p></div>';
+    }
     const section = (label, values) => '<details class="note-section" open><summary>' + label + '</summary>' +
       (values.length ? '<ul>' + values.map(item => '<li>' + esc(item) + '</li>').join('') + '</ul>' : '<p class="muted">기록된 항목이 없습니다.</p>') + '</details>';
     return '<div class="note-summary"><h3>회의 개요</h3><p>' + esc(result.summary) + '</p></div>' +
@@ -92,7 +98,7 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
   }
 
   function refreshChat(editor) {
-    $('#meeting-chat').outerHTML = MeetingChat.render(editor, author, adapter.mode === 'local', false);
+    $('#meeting-chat').outerHTML = MeetingChat.render(editor, author, state.engine === 'sample', false);
     const log = $('.chat-log');
     log.scrollTop = log.scrollHeight;
     $('#chat-message').focus();
@@ -162,11 +168,18 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
         return;
       }
 
+      const engine = state.engine;
       analyzingId = saved.id;
       analysisError = null;
       renderPage();
       try {
-        state.analysis = validateAnalysis(await adapter.analyze(saved.id, saved.updatedAt), saved, state.snapshot.tasks);
+        const result = engine === 'chrome'
+          ? await ChromeAnalysis.analyze(saved, message => {
+              const progress = $('#analysis-progress');
+              if (progress && route().meeting?.id === saved.id) progress.textContent = message;
+            })
+          : await adapter.analyze(saved.id, saved.updatedAt);
+        state.analysis = { ...validateAnalysis(result, saved, state.snapshot.tasks), engine };
         const count = state.analysis.proposals.length;
         notify(count ? '변경안 ' + count + '건을 분석했습니다.' : '회의록 분석을 마쳤습니다.');
       } catch (error) {
@@ -177,6 +190,31 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
       }
     });
   }
+
+  function confirmDelete(meeting) {
+    showDialog(dialog, '<header class="dialog-head"><div><h2 id="dialog-title" tabindex="-1">회의록 삭제</h2><p>' +
+      esc(meeting.title) + ' 회의록과 채팅을 삭제할까요?</p></div>' + closeButton() +
+      '</header><div class="dialog-body"><p class="error dialog-error" role="alert" hidden></p></div><footer class="dialog-footer">' +
+      '<div class="footer-actions">' + button('취소', 'close') +
+      button('회의록 삭제', 'delete-meeting', 'danger solid', '', meeting.id) + '</div></footer>');
+  }
+
+  dialog.addEventListener('click', event => {
+    const control = event.target.closest('[data-action="delete-meeting"]');
+    if (!control || state.busy) return;
+    const meeting = state.snapshot.meetings.find(item => item.id === control.dataset.value);
+    if (!meeting) return;
+    void perform(async () => {
+      acceptSnapshot(await adapter.deleteMeeting(meeting.id, meeting.updatedAt));
+      editors.delete(meeting.id);
+      if (state.analysis?.meetingId === meeting.id) state.analysis = null;
+      if (analysisError?.meetingId === meeting.id) analysisError = null;
+      dialog.close();
+      history.replaceState(null, '', '#meetings');
+      renderPage();
+      notify('회의록을 삭제했습니다.');
+    });
+  });
 
   document.addEventListener('click', event => {
     const link = event.target.closest('a[href="#meetings/new"]');
@@ -218,6 +256,10 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
   });
 
   main.addEventListener('click', event => {
+    if (!state.busy && event.target.closest('[data-action="confirm-meeting-delete"]')) {
+      confirmDelete(route().meeting);
+      return;
+    }
     const control = event.target.closest('#meeting-chat [data-action]');
     if (!control || state.busy) return;
     const meeting = route().meeting;

@@ -6,7 +6,7 @@
   const adapter = apiBase ? MinuteBoard.makeHttp(apiBase) : MinuteBoard.makeLocal();
   const main = $('#main');
   const dialog = $('#dialog');
-  const state = { snapshot: null, analysis: null, busy: false };
+  const state = { snapshot: null, analysis: null, busy: false, engine: apiBase ? 'http' : 'sample' };
   let toastTimer;
 
   const context = { state, adapter, main, dialog, route, render, perform, acceptSnapshot, notify, showError };
@@ -53,8 +53,7 @@
       throw new Error('프로젝트 응답 형식이 올바르지 않습니다.');
     }
     state.snapshot = data;
-    $('#mode').innerHTML = '<span class="dot"></span>' + (adapter.mode === 'http'
-      ? 'API 연결' : adapter.persistent ? '로컬 프로토타입' : '현재 탭에 임시 저장');
+    updateEngineLabel();
   }
 
   async function perform(work) {
@@ -81,10 +80,9 @@
       if (active) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     });
-    $('#meeting-nav').innerHTML = sortedMeetings().map(item =>
+    $('#meeting-nav-list').innerHTML = sortedMeetings().map(item =>
       '<a href="' + meetingHref(item.id) + '"' + (view === 'meetings' && meeting?.id === item.id ? ' aria-current="page"' : '') +
-      '><span class="dot"></span><span>' + esc(item.title) + '<small>' + esc(item.date) + '</small></span></a>').join('') +
-      '<a class="new-meeting-link" href="#meetings/new">' + icon('plus') + '새 회의록</a>';
+      '><span class="dot"></span><span>' + esc(item.title) + '<small>' + esc(item.date) + '</small></span></a>').join('');
     main.innerHTML = '<p id="page-error" class="error" role="alert" hidden></p>' + views[view](meeting);
   }
 
@@ -101,18 +99,96 @@
     if (!state.busy && event.target.closest('[data-action="close"]')) dialog.close();
   });
 
-  const sidebarToggle = $('#sidebar-toggle');
-  function closeNav() {
-    document.body.classList.remove('sidebar-open');
-    sidebarToggle.setAttribute('aria-expanded', 'false');
+  const engineToggle = $('#chrome-engine');
+  function updateEngineLabel() {
+    $('#engine-label').textContent = state.engine === 'chrome' ? 'Chrome AI' :
+      adapter.mode === 'http' ? 'API 연결' : adapter.persistent ? '로컬 프로토타입' : '임시 저장';
   }
-  sidebarToggle.addEventListener('click', () => {
-    const open = document.body.classList.toggle('sidebar-open');
-    sidebarToggle.setAttribute('aria-expanded', String(open));
+  engineToggle.addEventListener('change', () => {
+    if (state.busy) {
+      engineToggle.checked = state.engine === 'chrome';
+      return;
+    }
+    state.engine = engineToggle.checked ? 'chrome' : adapter.mode === 'http' ? 'http' : 'sample';
+    updateEngineLabel();
+    if (state.snapshot && route().view === 'meetings') render();
   });
 
-  $('#sidebar').addEventListener('click', event => {
-    if (event.target.closest('a')) closeNav();
+  const meetingNavToggle = $('#meeting-nav-toggle');
+  meetingNavToggle.addEventListener('click', () => {
+    const list = $('#meeting-nav');
+    list.hidden = !list.hidden;
+    meetingNavToggle.setAttribute('aria-expanded', String(!list.hidden));
+    meetingNavToggle.setAttribute('aria-label', list.hidden ? '회의록 목록 펼치기' : '회의록 목록 접기');
+  });
+
+  const sidebar = $('#sidebar');
+  const sidebarToggle = $('#sidebar-toggle');
+  const launcher = $('#sidebar-launcher');
+  const home = $('#sidebar-home');
+  const mobile = matchMedia('(max-width: 850px)');
+  let pinned = true;
+  let preview = false;
+
+  function syncSidebar() {
+    const docked = !mobile.matches && pinned;
+    const open = docked || preview;
+    document.body.classList.toggle('sidebar-collapsed', !docked);
+    document.body.classList.toggle('sidebar-preview', !docked && preview);
+    launcher.hidden = docked;
+    sidebar.inert = !open;
+    home.setAttribute('aria-expanded', String(open));
+    sidebarToggle.setAttribute('aria-expanded', String(docked));
+    sidebarToggle.setAttribute('aria-label', mobile.matches || docked ? '사이드바 접기' : '사이드바 고정');
+    sidebarToggle.title = sidebarToggle.getAttribute('aria-label');
+  }
+
+  function closeNav(restoreFocus = false) {
+    preview = false;
+    syncSidebar();
+    if (restoreFocus && !launcher.hidden) home.focus();
+  }
+
+  function openPreview() {
+    preview = true;
+    syncSidebar();
+  }
+
+  home.addEventListener('pointerenter', event => {
+    if (!mobile.matches && event.pointerType === 'mouse') openPreview();
+  });
+  home.addEventListener('click', () => {
+    openPreview();
+    sidebarToggle.focus();
+  });
+  for (const area of [launcher, sidebar]) {
+    area.addEventListener('pointerleave', event => {
+      if (!mobile.matches && preview && event.pointerType === 'mouse' &&
+          !launcher.contains(event.relatedTarget) && !sidebar.contains(event.relatedTarget) &&
+          !sidebar.contains(document.activeElement)) closeNav();
+    });
+  }
+
+  sidebarToggle.addEventListener('click', () => {
+    if (!mobile.matches) pinned = !pinned;
+    closeNav(true);
+    if (!launcher.hidden) return;
+    sidebarToggle.focus();
+  });
+  mobile.addEventListener('change', () => closeNav());
+  syncSidebar();
+
+  sidebar.addEventListener('click', event => {
+    if (preview && event.target.closest('a')) closeNav(true);
+  });
+  document.addEventListener('pointerdown', event => {
+    if (preview && !sidebar.contains(event.target) && !launcher.contains(event.target)) closeNav();
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && preview && !dialog.open) closeNav(true);
+  });
+  document.addEventListener('focusin', event => {
+    if (preview && !sidebar.contains(event.target) && !launcher.contains(event.target)) closeNav();
   });
 
   addEventListener('hashchange', () => {
@@ -136,6 +212,20 @@
       main.setAttribute('aria-busy', 'false');
     }
   }
+
+  $('#sidebar-profile').innerHTML = OverviewFeature.renderProfile();
+  $('#project-members').innerHTML = OverviewFeature.renderMembers();
+  document.addEventListener('click', event => {
+    const members = $('#project-members');
+    if (members.open && !members.contains(event.target)) members.open = false;
+  });
+  document.addEventListener('keydown', event => {
+    const members = $('#project-members');
+    if (event.key === 'Escape' && members.open && !dialog.open) {
+      members.open = false;
+      members.querySelector('summary').focus();
+    }
+  });
 
   void start();
 })();

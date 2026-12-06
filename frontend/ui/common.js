@@ -6,6 +6,7 @@ const BoardUI = (() => {
 
   const paths = {
     brand: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 8v8m4-10v12m4-8v4"/>',
+    home: '<path d="m3 10 9-7 9 7v10H3zm6 10v-6h6v6"/>',
     grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
     note: '<path d="M6 3h9l4 4v14H5V3h1zm8 0v5h5M8 12h8m-8 4h6"/>',
     chat: '<path d="M4 4h16v12H9l-5 4V4zm4 4h8m-8 4h6"/>',
@@ -37,7 +38,7 @@ const BoardUI = (() => {
       dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul'
     }).format(date);
   };
-  const fieldValue = (key, value) => esc(({ status: STATUSES, priority: PRIORITIES })[key]?.[value] ?? (value || '미지정'));
+  const fieldValue = (key, value) => esc(({ status: STATUSES, priority: PRIORITIES })[key]?.[value] ?? (value === 0 ? 0 : value || '미지정'));
   const badge = (text, style = '') => '<span class="badge ' + style + '">' + text + '</span>';
   const statusBadge = (status, extra = '') => '<span class="status-pill"><span class="dot ' + status + '"></span>' + STATUSES[status] + extra + '</span>';
   const button = (label, action, kind = 'secondary', name = '', value = '') =>
@@ -46,7 +47,7 @@ const BoardUI = (() => {
   const empty = text => '<div class="empty">' + text + '</div>';
 
   function changes(before, after, includeAll = false) {
-    const changed = Object.keys(FIELDS).filter(key => includeAll || before?.[key] !== after?.[key]);
+    const changed = Object.keys(FIELDS).filter(key => includeAll || (before?.[key] ?? null) !== (after?.[key] ?? null));
     return changed.map(key => '<div class="diff-row"><strong>' + FIELDS[key] + '</strong>' +
       (before ? '<del>' + fieldValue(key, before[key]) + '</del>' : '<span class="muted">—</span>') +
       (after ? '<span class="diff-after">' + fieldValue(key, after[key]) + '</span>' : '<span class="muted">—</span>') + '</div>').join('');

@@ -9,6 +9,7 @@
   <title>MinuteBoard · Quantum Engine v3</title>
   <link rel="stylesheet" href="styles.css">
   <script src="workspace.js" defer></script>
+  <script src="features/chrome-analysis.js" defer></script>
   <script src="ui/common.js" defer></script>
   <script src="features/meeting-chat.js" defer></script>
   <script src="features/meetings.js" defer></script>
@@ -18,23 +19,36 @@
   <script src="app.js" defer></script>
 </head>
 <body>
+  <div class="sidebar-launcher" id="sidebar-launcher" hidden>
+    <button id="sidebar-home" class="icon-button" type="button" aria-label="사이드바 미리 보기" aria-controls="sidebar" aria-expanded="false"><span data-icon="home"></span></button>
+  </div>
   <aside class="sidebar" id="sidebar" aria-label="워크스페이스 탐색">
-    <a class="brand" href="#dashboard"><span class="brand-icon" data-icon="brand"></span>MinuteBoard</a>
+    <div class="sidebar-header">
+      <a class="brand" href="#dashboard"><span class="brand-icon" data-icon="brand"></span>MinuteBoard</a>
+      <button id="sidebar-toggle" class="icon-button" type="button" aria-label="사이드바 접기" aria-controls="sidebar" aria-expanded="true"><span data-icon="panel"></span></button>
+    </div>
     <div class="nav-caption">WORKSPACE</div>
     <nav>
       <a href="#dashboard" data-nav="dashboard"><span data-icon="grid"></span>Dashboard</a>
-      <a href="#meetings" data-nav="meetings"><span data-icon="note"></span>Meetings &amp; Notes<span class="nav-tail" data-icon="chevron"></span></a>
-      <div id="meeting-nav" class="meeting-nav"></div>
+      <div class="meeting-nav-heading">
+        <a href="#meetings" data-nav="meetings"><span data-icon="note"></span>Meetings &amp; Notes</a>
+        <button id="meeting-nav-toggle" class="icon-button" type="button" aria-controls="meeting-nav" aria-expanded="true" aria-label="회의록 목록 접기"><span data-icon="chevron"></span></button>
+      </div>
+      <div id="meeting-nav" class="meeting-nav">
+        <a class="sidebar-create" href="#meetings/new"><span data-icon="plus"></span>새 회의록</a>
+        <div id="meeting-nav-list" class="meeting-nav-list"></div>
+      </div>
       <a href="#board" data-nav="board"><span data-icon="board"></span>Kanban Board</a>
       <a href="#backlog" data-nav="backlog"><span data-icon="list"></span>Backlog</a>
       <a href="#history" data-nav="history"><span data-icon="history"></span>변경 이력</a>
     </nav>
+    <div id="sidebar-profile" class="sidebar-profile"></div>
   </aside>
   <div class="shell">
     <header class="topbar">
-      <button id="sidebar-toggle" class="icon-button menu-toggle" type="button" aria-label="사이드바 전환" aria-controls="sidebar" aria-expanded="false"><span data-icon="panel"></span></button>
       <div class="project"><span data-icon="folder"></span> Quantum Engine v3</div>
-      <span id="mode" class="mode"></span>
+      <label id="mode" class="mode"><input id="chrome-engine" type="checkbox"><span id="engine-label">로컬 프로토타입</span></label>
+      <details id="project-members" class="project-members"></details>
     </header>
     <main id="main" class="workspace" aria-busy="true"></main>
   </div>

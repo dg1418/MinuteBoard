@@ -15,16 +15,20 @@ const TaskFeature = (() => {
         return '<section class="column" data-column="' + status + '" aria-label="' + label + '"><div class="column-heading"><h2><span class="dot ' +
           status + '"></span>' + label + ' ' + badge(columnTasks.length) + '</h2><button class="icon-button" type="button" data-action="new-task" data-value="' +
           status + '" aria-label="' + label + ' 카드 추가">' + icon('plus') + '</button></div><div class="cards">' +
-          columnTasks.map(renderCard).join('') + '</div>' + button('작업 추가', 'new-task', 'column-add', 'plus', status) + '</section>';
+          columnTasks.map(task => renderCard(task, true)).join('') + '</div>' + button('작업 추가', 'new-task', 'column-add', 'plus', status) + '</section>';
       }).join('') + '</div>';
   }
 
-  function renderCard(task) {
-    return '<button type="button" class="task-card" draggable="true" data-action="task" data-value="' + esc(task.id) +
+  function renderCard(task, draggable = false) {
+    const mine = OverviewFeature.isMine(task);
+    return '<button type="button" class="task-card' + (mine ? ' task-card-own' : '') + '" draggable="' + draggable + '" data-action="task" data-value="' + esc(task.id) +
       '"><span class="card-meta">' + (task.tag ? badge(esc(task.tag)) : '') + '<code>#' + esc(task.id) + '</code>' +
+      (mine ? badge('내 카드', 'own-badge') : '') +
+      (task.storyPoints == null ? '' : badge(esc(task.storyPoints) + ' SP')) +
       (task.priority === 'high' ? badge('긴급', 'urgent') : '') + '</span><strong>' + esc(task.title) + '</strong><span class="card-description">' +
       esc(task.description || '설명 미지정') + '</span><span class="card-footer"><span>' + icon(task.status === 'done' ? 'check' : 'calendar') +
-      (task.status === 'done' ? '완료됨' : esc(task.dueDate || '마감일 미지정')) + '</span><span class="avatar" title="' + esc(task.assignee || '담당자 미지정') +
+      (task.status === 'done' ? '완료됨' : esc(task.dueDate || '마감일 미지정')) + '</span>' +
+      (!draggable ? statusBadge(task.status) : '') + '<span class="avatar" title="' + esc(task.assignee || '담당자 미지정') +
       '">' + esc(task.assignee ? [...task.assignee].slice(0, 2).join('') : '—') + '</span></span></button>';
   }
 
@@ -50,12 +54,17 @@ const TaskFeature = (() => {
       '<div class="form-grid"><label>담당자<input name="' + prefix + 'assignee" maxlength="60" placeholder="미지정" value="' + esc(task.assignee) +
       '"></label><label>마감일<input type="date" name="' + prefix + 'dueDate" value="' + esc(task.dueDate) +
       '"></label><label>상태' + select('status', STATUSES) + '</label><label>우선순위' + select('priority', PRIORITIES) +
-      '</label></div><label>태그<input name="' + prefix + 'tag" maxlength="30" value="' + esc(task.tag) + '"></label>';
+      '</label></div><label>태그<input name="' + prefix + 'tag" maxlength="30" value="' + esc(task.tag) + '"></label><label>스토리 포인트<input type="number" name="' + prefix +
+      'storyPoints" min="0" step="1" value="' + esc(task.storyPoints) + '"></label>';
   }
 
   function readTask(form, prefix = '') {
     const data = new FormData(form);
-    return validateTask(Object.fromEntries(Object.keys(FIELDS).map(key => [key, String(data.get(prefix + key) ?? '').trim()])));
+    const values = Object.fromEntries(Object.keys(FIELDS).map(key => [key, String(data.get(prefix + key) ?? '').trim()]));
+    const points = form.elements.namedItem(prefix + 'storyPoints');
+    if (points.validity.badInput) throw new Error('스토리 포인트를 숫자로 입력해 주세요.');
+    values.storyPoints = values.storyPoints === '' ? null : Number(values.storyPoints);
+    return validateTask(values);
   }
 
   function bind({ state, adapter, main, dialog, perform, acceptSnapshot, render, notify, showError }) {
@@ -163,5 +172,5 @@ const TaskFeature = (() => {
     });
   }
 
-  return { bind, renderBoard, renderBacklog, taskFields, readTask };
+  return { bind, renderBoard, renderCard, renderBacklog, taskFields, readTask };
 })();
