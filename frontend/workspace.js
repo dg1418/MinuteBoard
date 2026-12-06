@@ -15,7 +15,8 @@ const MinuteBoard = (() => {
   const taskDefaults = { title: '', description: '', assignee: '', dueDate: '', status: 'todo', priority: 'normal', tag: '', storyPoints: null };
   const now = () => new Date().toISOString();
   const id = () => globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2);
-  const check = (condition, message) => { if (!condition) throw new Error(message); };
+  class WorkspaceError extends Error {}
+  const check = (condition, message) => { if (!condition) throw new WorkspaceError(message); };
   const validDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
     && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
   const localDate = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
@@ -204,13 +205,13 @@ const MinuteBoard = (() => {
     }, meeting, tasks);
   }
 
-  function makeLocal(storage, locks = globalThis.navigator?.locks) {
+  function makeLocal(storage, locks = globalThis.navigator?.locks, initialAnalysis) {
     if (storage === undefined) {
       try { storage = globalThis.localStorage; } catch { storage = null; }
     }
     let memory;
     let persistent = Boolean(storage);
-    let analysis;
+    let analysis = initialAnalysis;
     const read = () => {
       if (persistent) {
         let raw;
@@ -306,10 +307,10 @@ const MinuteBoard = (() => {
           check(analysis?.id === analysisId, '분석 결과가 만료되었습니다. 다시 분석해 주세요.');
           const meeting = draft.meetings.find(item => item.id === analysis.meetingId);
           check(meeting && meeting.updatedAt === analysis.meetingVersion, '회의록이 변경되었습니다. 다시 분석해 주세요.');
-          check(Array.isArray(approved) && new Set(approved.map(item => item.id)).size === approved.length,
+          check(Array.isArray(approved) && new Set(approved.map(item => item?.id)).size === approved.length,
             '선택한 변경안을 확인해 주세요.');
           for (const item of approved) {
-            const proposal = analysis.proposals.find(candidate => candidate.id === item.id);
+            const proposal = analysis.proposals.find(candidate => candidate.id === item?.id);
             check(proposal, '선택한 변경안을 확인해 주세요.');
             const [validated] = validateAnalysis({ ...analysis, proposals: [proposal] }, meeting, draft.tasks).proposals;
             const values = validateTask(item.after);
@@ -352,7 +353,7 @@ const MinuteBoard = (() => {
   }
 
   return {
-    STATUSES, PRIORITIES, FIELDS, fields, taskDefaults, validateTask, validateAnalysis,
+    WorkspaceError, PROJECT, KEY, STATUSES, PRIORITIES, FIELDS, fields, taskDefaults, validateTask, validateAnalysis,
     makeLocal, makeHttp, localDate, sampleText: firstMeeting, sampleMessages, meetingTranscript, MEETING_TEXT_LIMIT
   };
 })();

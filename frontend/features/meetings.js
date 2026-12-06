@@ -179,7 +179,10 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
               if (progress && route().meeting?.id === saved.id) progress.textContent = message;
             })
           : await adapter.analyze(saved.id, saved.updatedAt);
-        state.analysis = { ...validateAnalysis(result, saved, state.snapshot.tasks), engine };
+        state.analysis = {
+          ...validateAnalysis(result, saved, state.snapshot.tasks),
+          engine: engine === 'http' && result.engine === 'sample' ? 'sample' : engine
+        };
         const count = state.analysis.proposals.length;
         notify(count ? '변경안 ' + count + '건을 분석했습니다.' : '회의록 분석을 마쳤습니다.');
       } catch (error) {

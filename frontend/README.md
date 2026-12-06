@@ -87,7 +87,7 @@ node --test frontend/tests/workflow.test.cjs
 
 ## 백엔드 연동 계약
 
-정적 서버를 통해 화면을 제공하고, `index.html`의 `minuteboard-api` 메타 태그에 `/api/v1`을 지정합니다. `workspace.js`의 HTTP 어댑터는 모든 경로에 `/api/v1/projects/quantum-engine-v3`를 앞에 붙입니다. 아래 경로는 그 뒤에 이어지는 상대 경로입니다.
+NestJS 서버에서 화면을 열면 `minuteboard-api` 메타 태그에 `/api/v1`이 자동으로 설정됩니다. 별도의 정적 서버로 제공할 경우 해당 메타 태그를 직접 설정합니다. 로컬 백엔드 실행 방법은 [백엔드 README](../backend/README.md)를 참고하세요. `workspace.js`의 HTTP 어댑터는 모든 경로에 `/api/v1/projects/quantum-engine-v3`를 앞에 붙입니다. 아래 경로는 그 뒤에 이어지는 상대 경로입니다.
 
 | 메서드 | 경로 | JSON 요청 | JSON 응답 |
 | --- | --- | --- | --- |
@@ -103,7 +103,7 @@ node --test frontend/tests/workflow.test.cjs
 
 - 프로젝트 스냅샷은 `{ meetings, tasks, history }`입니다. 배열은 각각 회의록, 업무, 변경 이력을 담습니다. 회의록은 `id, title, date, text, createdAt, updatedAt`을 포함합니다. 업무는 `id, createdAt, updatedAt`과 업무 필드 `title, description, assignee, dueDate, status, priority, tag, storyPoints`를 포함합니다. 담당자와 마감일을 포함한 미지정 문자열 필드는 빈 문자열로 반환합니다. 스토리 포인트는 0 이상의 정수 또는 `null`입니다. 날짜는 `YYYY-MM-DD`, 생성·수정 시각은 ISO 8601 문자열을 사용합니다. 회의록 ID의 `new`는 작성 화면에 예약되어 있습니다.
 - 채팅을 사용한 회의록은 `messages: [{ id, author, text, createdAt }]`를 함께 저장하고 스냅샷으로 반환합니다. 기존 기록을 옮긴 메시지의 `createdAt`은 `null`입니다. 채팅으로 만든 회의록의 `text`는 메시지 본문을 빈 줄로 이어 붙인 분석용 원문입니다. 새 회의록은 `text: ""`, `messages: []`로 생성됩니다. 메시지 입력 후 **저장하고 분석**을 누르면 먼저 PATCH로 대화를 저장한 뒤, 응답의 `updatedAt`을 `version`으로 보내 그 버전을 분석합니다.
-- 분석 결과는 `{ id, meetingId, meetingVersion, summary, decisions, actionItems, keywords, proposals }`입니다. `summary`는 문자열이고 `decisions, actionItems, keywords`는 문자열 배열입니다. 변경안은 `{ id, kind, taskId, taskVersion, before, after, evidence }`입니다. `kind`는 `create`, `update`, `complete` 중 하나이며, `before`와 `after`에는 업무 필드가 들어갑니다. 신규 업무의 `taskId, taskVersion, before`는 `null`입니다. `evidence`에는 저장된 회의록의 원문 일부를 그대로 넣습니다. 완료 제안의 `after.status`는 `done`입니다.
+- 분석 결과는 `{ id, meetingId, meetingVersion, summary, decisions, actionItems, keywords, proposals }`입니다. 현재 서버는 샘플 분석을 사용하며 `engine: "sample"`을 함께 반환합니다. `summary`는 문자열이고 `decisions, actionItems, keywords`는 문자열 배열입니다. 변경안은 `{ id, kind, taskId, taskVersion, before, after, evidence }`입니다. `kind`는 `create`, `update`, `complete` 중 하나이며, `before`와 `after`에는 업무 필드가 들어갑니다. 신규 업무의 `taskId, taskVersion, before`는 `null`입니다. `evidence`에는 저장된 회의록의 원문 일부를 그대로 넣습니다. 완료 제안의 `after.status`는 `done`입니다.
 - 회의록 삭제 시 서버는 회의록 버전과 사용자의 권한을 확인합니다. 업무 변경 이력은 보존합니다.
 - 변경 이력은 `{ id, taskId, meetingId, at, before, after }`입니다. `before`와 `after`는 전체 업무 레코드 또는 `null`입니다. 직접 편집으로 생긴 이력의 `meetingId`는 `null`입니다. 서버는 적용 직후 스냅샷을 반환해 보드와 이력을 함께 갱신합니다.
 - 서버는 분석 요청에 해당 회의록의 `updatedAt`을 확인하고 최신 프로젝트 업무와 비교합니다. 승인 요청에 포함된 ID만 적용하며 빈 `approved` 배열은 전체 거부입니다. 분석 ID별 원본 제안과 회의록·업무 버전을 서버에서 검증하고, 중복 업무 생성과 재승인을 차단합니다. 모든 카드 변경, 제안 처리 상태, 이력 기록은 DB 트랜잭션 하나로 처리합니다. 충돌은 `409`와 `{ message }`로 반환합니다. API 키와 DB 접속 정보는 서버에서 관리합니다.

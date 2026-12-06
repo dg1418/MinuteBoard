@@ -1,6 +1,6 @@
 'use strict';
 
-function bindReviewFeature({ state, adapter, main, dialog, route, perform, acceptSnapshot, render, notify, showError }, meetings) {
+function bindReviewFeature({ state, main, dialog, route, perform, acceptSnapshot, render, notify, showError }, meetings) {
   const { $, badge, button, changes, closeButton, diffHead, esc, icon, showDialog } = BoardUI;
   const { taskFields, readTask } = TaskFeature;
   let selection;
@@ -17,7 +17,7 @@ function bindReviewFeature({ state, adapter, main, dialog, route, perform, accep
       '</div><blockquote>' + icon('note') + '<span>' + esc(proposal.evidence) + '</span></blockquote><details class="edit-proposal" data-editor="' + index +
       '"><summary>변경값 수정</summary><fieldset>' + taskFields(proposal.after, index + '-') + '</fieldset></details></div></section>').join('');
     showDialog(dialog, '<form id="review-form" novalidate><header class="dialog-head"><div><h2 id="dialog-title" tabindex="-1"><span class="hero-icon compact">' +
-      icon('sparkle') + '</span>변경사항 검토 ' + badge(adapter.mode === 'local' ? '샘플 분석' : 'AI 분석', 'analysis-badge') +
+      icon('sparkle') + '</span>변경사항 검토 ' + badge(result.engine === 'sample' ? '샘플 분석' : 'AI 분석', 'analysis-badge') +
       '</h2><p>업무 변경 제안과 회의록 근거를 확인하세요.</p></div>' + closeButton() +
       '</header><div class="dialog-body"><p class="error dialog-error" role="alert" hidden></p><div class="proposal-heading"><strong>제안된 변경안 ' +
       badge(result.proposals.length + '건') + '</strong>' + button('전체 해제', 'select-all', 'text-button') + '</div>' + cards +

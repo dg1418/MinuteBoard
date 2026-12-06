@@ -1,0 +1,58 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Project {
+  id       String        @id
+  meetings Meeting[]
+  tasks    Task[]
+  history  TaskHistory[]
+  analyses Analysis[]
+}
+
+model Meeting {
+  projectId String
+  id        String
+  position  Int
+  data      Json
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, id])
+}
+
+model Task {
+  projectId String
+  id        String
+  position  Int
+  data      Json
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, id])
+}
+
+model TaskHistory {
+  projectId String
+  id        String
+  position  Int
+  data      Json
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, id])
+}
+
+model Analysis {
+  projectId  String
+  id         String
+  meetingId  String
+  data       Json
+  resolvedAt DateTime?
+  project    Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, id])
+  @@index([projectId, meetingId])
+}
