@@ -60,7 +60,7 @@ Chrome의 공식 요약 모델 요구사항에는 Chrome 프로필이 있는 볼
 
 저장한 회의록과 메시지, 업무, 변경 이력은 `minuteboard.prototype.v2`에 유지됩니다. v1 데이터는 읽어서 이전하며, 브라우저 저장소를 사용할 수 없으면 열린 탭의 메모리에 저장합니다. 분석 결과와 검토 중인 변경안은 탭에서 유지되며 새로고침 후 다시 분석할 수 있습니다.
 
-NestJS로 연 화면의 채팅은 웹소켓으로 연결됩니다. 메시지 전송·수정·삭제는 자동 저장되고 같은 회의의 접속자에게 동기화됩니다. 이 모드에서는 **저장하고 분석**만 표시되며, 이미 저장된 대화의 버전으로 분석합니다. 파일을 직접 연 로컬 모드에서는 수동 저장 흐름을 사용합니다. 자연어 기반 업무 변경안 추출과 로그인 사용자 기준의 채팅 권한은 후속 범위입니다. 회의록 저장과 분석 요청에 사용할 프런트엔드 HTTP 어댑터는 준비되어 있습니다.
+NestJS로 연 화면의 채팅은 웹소켓으로 연결됩니다. 메시지 전송·수정·삭제는 자동 저장되고 같은 회의의 접속자에게 동기화됩니다. 이 모드에서는 **저장하고 분석**만 표시되며, 이미 저장된 대화의 버전으로 분석합니다. 파일을 직접 연 로컬 모드에서는 수동 저장 흐름을 사용합니다. 서버에 Gemini API 키를 설정한 경우 자연어 대화에서 업무 변경안을 제안합니다. 로그인 사용자 기준의 채팅 권한은 후속 범위입니다.
 
 ### 두 사람 채팅 확인
 
@@ -113,7 +113,7 @@ NestJS 서버에서 화면을 열면 `minuteboard-api` 메타 태그에 `/api/v1
 
 - 프로젝트 스냅샷은 `{ meetings, tasks, history }`입니다. 배열은 각각 회의록, 업무, 변경 이력을 담습니다. 회의록은 `id, title, date, text, createdAt, updatedAt`을 포함합니다. 업무는 `id, createdAt, updatedAt`과 업무 필드 `title, description, assignee, dueDate, status, priority, tag, storyPoints`를 포함합니다. 담당자와 마감일을 포함한 미지정 문자열 필드는 빈 문자열로 반환합니다. 스토리 포인트는 0 이상의 정수 또는 `null`입니다. 날짜는 `YYYY-MM-DD`, 생성·수정 시각은 ISO 8601 문자열을 사용합니다. 회의록 ID의 `new`는 작성 화면에 예약되어 있습니다.
 - 채팅을 사용한 회의록은 `messages: [{ id, author, text, createdAt }]`를 함께 저장하고 스냅샷으로 반환합니다. 기존 기록을 옮긴 메시지의 `createdAt`은 `null`입니다. 채팅으로 만든 회의록의 `text`는 메시지 본문을 빈 줄로 이어 붙인 분석용 원문입니다. 새 회의록은 `text: ""`, `messages: []`로 생성됩니다. 메시지 입력 후 **저장하고 분석**을 누르면 먼저 PATCH로 대화를 저장한 뒤, 응답의 `updatedAt`을 `version`으로 보내 그 버전을 분석합니다.
-- 분석 결과는 `{ id, meetingId, meetingVersion, summary, decisions, actionItems, keywords, proposals }`입니다. 현재 서버는 샘플 분석을 사용하며 `engine: "sample"`을 함께 반환합니다. `summary`는 문자열이고 `decisions, actionItems, keywords`는 문자열 배열입니다. 변경안은 `{ id, kind, taskId, taskVersion, before, after, evidence }`입니다. `kind`는 `create`, `update`, `complete` 중 하나이며, `before`와 `after`에는 업무 필드가 들어갑니다. 신규 업무의 `taskId, taskVersion, before`는 `null`입니다. `evidence`에는 저장된 회의록의 원문 일부를 그대로 넣습니다. 완료 제안의 `after.status`는 `done`입니다.
+- 분석 결과는 `{ id, meetingId, meetingVersion, summary, decisions, actionItems, keywords, proposals }`입니다. 서버는 선택된 분석기에 따라 `engine: "gemini"` 또는 `engine: "sample"`을 함께 반환합니다. `summary`는 문자열이고 `decisions, actionItems, keywords`는 문자열 배열입니다. 변경안은 `{ id, kind, taskId, taskVersion, before, after, evidence }`입니다. `kind`는 `create`, `update`, `complete` 중 하나이며, `before`와 `after`에는 업무 필드가 들어갑니다. 신규 업무의 `taskId, taskVersion, before`는 `null`입니다. `evidence`에는 저장된 회의록의 원문 일부를 그대로 넣습니다. 완료 제안의 `after.status`는 `done`입니다.
 - 회의록 삭제 시 서버는 회의록 버전과 사용자의 권한을 확인합니다. 업무 변경 이력은 보존합니다.
 - 변경 이력은 `{ id, taskId, meetingId, at, before, after }`입니다. `before`와 `after`는 전체 업무 레코드 또는 `null`입니다. 직접 편집으로 생긴 이력의 `meetingId`는 `null`입니다. 서버는 적용 직후 스냅샷을 반환해 보드와 이력을 함께 갱신합니다.
 - 서버는 분석 요청에 해당 회의록의 `updatedAt`을 확인하고 최신 프로젝트 업무와 비교합니다. 승인 요청에 포함된 ID만 적용하며 빈 `approved` 배열은 전체 거부입니다. 분석 ID별 원본 제안과 회의록·업무 버전을 서버에서 검증하고, 중복 업무 생성과 재승인을 차단합니다. 모든 카드 변경, 제안 처리 상태, 이력 기록은 DB 트랜잭션 하나로 처리합니다. 충돌은 `409`와 `{ message }`로 반환합니다. API 키와 DB 접속 정보는 서버에서 관리합니다.

@@ -1,6 +1,6 @@
 'use strict';
 
-function bindReviewFeature({ state, main, dialog, route, perform, acceptSnapshot, render, notify, showError }, meetings) {
+function bindReviewFeature({ state, adapter, main, dialog, route, perform, acceptSnapshot, render, notify, showError }, meetings) {
   const { $, badge, button, changes, closeButton, diffHead, esc, icon, showDialog } = BoardUI;
   const { taskFields, readTask } = TaskFeature;
   let selection;

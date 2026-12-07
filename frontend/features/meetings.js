@@ -271,7 +271,7 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
           : await adapter.analyze(saved.id, saved.updatedAt);
         state.analysis = {
           ...validateAnalysis(result, saved, state.snapshot.tasks),
-          engine: engine === 'http' && result.engine === 'sample' ? 'sample' : engine
+          engine: engine === 'http' && ['sample', 'gemini'].includes(result.engine) ? result.engine : engine
         };
         const count = state.analysis.proposals.length;
         notify(count ? '변경안 ' + count + '건을 분석했습니다.' : '회의록 분석을 마쳤습니다.');
