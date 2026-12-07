@@ -1,3 +1,8 @@
+import type {
+  AnalysisResponse,
+  TaskFields,
+} from '../analyses/analysis.contract';
+
 // The prototype uses the same validation and approval rules in both modes.
 export interface RecordData {
   id: string;
@@ -28,7 +33,10 @@ interface WorkspaceAdapter {
     version?: string,
   ): Promise<Snapshot>;
   deleteTask(id: string, version: string): Promise<Snapshot>;
-  analyze(id: string, version: string): Promise<AnalysisData>;
+  analyze(
+    id: string,
+    version: string,
+  ): Promise<Omit<AnalysisResponse, 'engine'>>;
   resolve(id: string, input: unknown): Promise<Snapshot>;
 }
 
@@ -41,6 +49,13 @@ interface WorkspaceModule {
   PROJECT: string;
   KEY: string;
   WorkspaceError: typeof Error;
+  taskDefaults: TaskFields;
+  validateTask(input: unknown): TaskFields;
+  validateAnalysis(
+    input: unknown,
+    meeting: RecordData,
+    tasks: RecordData[],
+  ): Omit<AnalysisResponse, 'engine'>;
   makeLocal(
     storage: WorkspaceStorage | null,
     locks: null,

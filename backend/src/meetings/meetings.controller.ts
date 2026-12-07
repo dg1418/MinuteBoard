@@ -1,3 +1,4 @@
+import type { AnalyzeMeetingRequest } from '../analyses/analysis.contract';
 import {
   Body,
   Controller,
@@ -31,7 +32,7 @@ export class MeetingsController {
 
   @Post('meetings/:id/analysis')
   @HttpCode(200)
-  analyze(@Param('id') id: string, @Body() body: unknown) {
+  analyze(@Param('id') id: string, @Body() body: AnalyzeMeetingRequest) {
     return this.projects.analyze(id, versionOf(body));
   }
 }

@@ -4,7 +4,16 @@ import {
   Injectable,
   NotFoundException,
   OnModuleDestroy,
+  ServiceUnavailableException,
 } from '@nestjs/common';
+import {
+  buildAnalysis,
+  requestGeminiAnalysis,
+} from '../analyses/gemini-analyzer';
+import type {
+  AnalysisResponse,
+  ModelAnalysisInput,
+} from '../analyses/analysis.contract';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { EventEmitter } from 'node:events';
 import type { ChatCommand, ChatMessage } from '../chat/chat-message';
@@ -249,18 +258,90 @@ export class ProjectsService implements OnModuleDestroy {
     });
   }
 
-  analyze(id: string, version: string) {
-    return this.transaction(async (tx, snapshot) => {
-      const result = await this.adapter(snapshot).analyze(id, version);
-      await tx.analysis.create({
+  private async saveAnalysis(
+    tx: Prisma.TransactionClient,
+    result: AnalysisResponse,
+  ) {
+    await tx.analysis.create({
+      data: {
+        projectId: this.projectId,
+        id: result.id,
+        meetingId: result.meetingId,
         data: {
-          projectId: this.projectId,
-          id: result.id,
-          meetingId: id,
-          data: result as Prisma.InputJsonObject,
+          ...result,
+          proposals: result.proposals.map(({ before, after, ...proposal }) => ({
+            ...proposal,
+            before: before && { ...before },
+            after: { ...after },
+          })),
         },
+      },
+    });
+    return result;
+  }
+
+  async analyze(id: string, version: string): Promise<AnalysisResponse> {
+    const engine =
+      process.env.MINUTEBOARD_ANALYSIS_ENGINE?.trim() ||
+      (process.env.GEMINI_API_KEY?.trim() ? 'gemini' : 'sample');
+    if (engine !== 'sample' && engine !== 'gemini') {
+      throw new ServiceUnavailableException(
+        'MINUTEBOARD_ANALYSIS_ENGINE을 gemini 또는 sample로 설정해 주세요.',
+      );
+    }
+    if (engine === 'sample') {
+      return this.transaction(async (tx, snapshot) => {
+        const result = await this.adapter(snapshot).analyze(id, version);
+        return this.saveAnalysis(tx, { ...result, engine: 'sample' });
       });
-      return { ...result, engine: 'sample' };
+    }
+
+    const checkedMeeting = (snapshot: Snapshot) => {
+      const meeting = this.findMeeting(snapshot, id);
+      if (meeting.updatedAt !== version) {
+        throw new ConflictException(
+          '회의록이 변경되었습니다. 다시 분석해 주세요.',
+        );
+      }
+      if (!meeting.text.trim())
+        throw new BadRequestException(
+          '분석할 메시지를 한 개 이상 전송해 주세요.',
+        );
+      return meeting;
+    };
+
+    const snapshot = await this.snapshot();
+    const meeting = checkedMeeting(snapshot);
+    const input: ModelAnalysisInput = {
+      meeting: {
+        title: meeting.title,
+        date: meeting.date,
+        timezone: 'Asia/Seoul',
+      },
+      messages: (
+        meeting.messages ?? [
+          { id: 'legacy-record', author: '회의 기록', text: meeting.text },
+        ]
+      ).map(({ id, author, text }) => ({ id, author, text })),
+      tasks: snapshot.tasks.map((task) => ({
+        id: task.id,
+        ...workspace.validateTask(task),
+      })),
+    };
+    // Keep the external call outside the project lock so chat edits can continue.
+    const raw = await requestGeminiAnalysis(input);
+    const result = buildAnalysis(raw, meeting, snapshot.tasks, input.messages);
+    return this.transaction(async (tx, latest) => {
+      const saved = checkedMeeting(latest);
+      try {
+        workspace.validateAnalysis(result, saved, latest.tasks);
+      } catch (error) {
+        if (!(error instanceof workspace.WorkspaceError)) throw error;
+        throw new ConflictException(
+          '업무가 변경되었습니다. 회의록을 다시 분석해 주세요.',
+        );
+      }
+      return this.saveAnalysis(tx, result);
     });
   }
 

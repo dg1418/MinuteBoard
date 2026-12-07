@@ -31,11 +31,17 @@ databaseSuite('Projects API with PostgreSQL', () => {
     await app.init();
   });
 
+  afterEach(() => jest.restoreAllMocks());
+
   afterAll(async () => {
     await app?.close();
   });
 
   it('rolls back a batch on a stale task and records an approved retry once', async () => {
+    jest.replaceProperty(process, 'env', {
+      ...process.env,
+      MINUTEBOARD_ANALYSIS_ENGINE: 'sample',
+    });
     const api = request(app.getHttpServer());
     const newName = '테스트 업무 ' + crypto.randomUUID();
     const original = {
@@ -114,5 +120,103 @@ databaseSuite('Projects API with PostgreSQL', () => {
     ).body as Snapshot;
     expect(deleted.meetings.some((row) => row.id === meetingId)).toBe(false);
     expect(deleted.history).toEqual(final.history);
+  });
+  it('stores a validated Gemini proposal and waits for approval before changing a card', async () => {
+    jest.replaceProperty(process, 'env', {
+      ...process.env,
+      MINUTEBOARD_ANALYSIS_ENGINE: 'gemini',
+      GEMINI_API_KEY: 'mock-key',
+    });
+    const api = request(app.getHttpServer());
+    const title = 'Gemini 테스트 ' + crypto.randomUUID();
+    const text = '이 작업의 마감일은 12월 11일로 변경합니다.';
+    const taskResponse = await api
+      .post(base + '/tasks')
+      .send({
+        title,
+        description: '',
+        dueDate: '2026-12-09',
+        assignee: '대경',
+        priority: 'normal',
+        status: 'todo',
+        tag: '',
+        storyPoints: null,
+      })
+      .expect(201);
+    const task = (taskResponse.body as Snapshot).tasks.find(
+      (row) => row.title === title,
+    )!;
+    const response = await api
+      .post(base + '/meetings')
+      .send({
+        title,
+        date: '2026-12-07',
+        messages: [{ id: 'message-1', author: '대경', text, createdAt: null }],
+      })
+      .expect(201);
+    const { meetingId, snapshot } = response.body as {
+      meetingId: string;
+      snapshot: Snapshot;
+    };
+    const version = snapshot.meetings.find(
+      (row) => row.id === meetingId,
+    )!.updatedAt;
+    const provider = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+      Response.json({
+        candidates: [
+          {
+            finishReason: 'STOP',
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({
+                    summary: text,
+                    decisions: [],
+                    actionItems: [],
+                    keywords: [],
+                    proposals: [
+                      {
+                        kind: 'update',
+                        taskId: task.id,
+                        changes: [{ field: 'dueDate', value: '2026-12-11' }],
+                        evidence: { messageId: 'message-1', quote: text },
+                      },
+                    ],
+                  }),
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    );
+    const analysisPath = base + '/meetings/' + meetingId + '/analysis';
+    await api.post(analysisPath).send({ version: 'stale' }).expect(409);
+    expect(provider).not.toHaveBeenCalled();
+    const analyzed = await api.post(analysisPath).send({ version }).expect(200);
+    const analysis = analyzed.body as Analysis & { engine: string };
+    expect(analysis.engine).toBe('gemini');
+    expect(analysis.proposals[0].after).toMatchObject({
+      dueDate: '2026-12-11',
+      assignee: '대경',
+    });
+    const unapproved = await api.get(base).expect(200);
+    expect(
+      (unapproved.body as Snapshot).tasks.find((row) => row.id === task.id)
+        ?.dueDate,
+    ).toBe('2026-12-09');
+    const approved = await api
+      .post(base + '/analyses/' + analysis.id + '/resolve')
+      .send({
+        approved: analysis.proposals.map(({ id, after }) => ({ id, after })),
+      })
+      .expect(200);
+    const saved = approved.body as Snapshot;
+    expect(saved.tasks.find((row) => row.id === task.id)?.dueDate).toBe(
+      '2026-12-11',
+    );
+    expect(
+      saved.history.filter((row) => row.meetingId === meetingId),
+    ).toHaveLength(1);
   });
 });

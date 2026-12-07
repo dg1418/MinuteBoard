@@ -24,7 +24,7 @@ npm run start:dev
 
 - 프로젝트 스냅샷, 회의록 생성·수정·삭제, 업무 생성·수정·삭제
 - 네이티브 WebSocket 회의 채팅. 메시지 전송·수정·삭제 시 저장 후 같은 회의의 접속자에게 전달
-- 저장된 회의록의 샘플 분석, 선택 변경안 승인 또는 전체 거부
+- 저장된 회의록의 Gemini 또는 샘플 분석, 선택 변경안 승인 또는 전체 거부
 - 프로젝트 단위 PostgreSQL 잠금으로 동시 변경을 직렬화하고, 업무 카드·이력·분석 처리 상태를 한 트랜잭션에서 기록
 - 회의록과 업무 버전 확인, 승인 재요청 차단, 충돌 시 HTTP `409`
 - NestJS가 제공하는 화면에서 API 모드 자동 설정. Chrome AI를 선택하면 회의 요약은 브라우저에서 실행
@@ -33,15 +33,17 @@ npm run start:dev
 
 HTTP 라우트는 `projects/`, `meetings/`, `tasks/`, `analyses/` 모듈에 있습니다. `chat/` 모듈은 같은 주소의 `/ws/chat`에서 회의별 구독과 메시지 변경을 처리합니다. 변경을 저장한 뒤 이벤트를 전송하고, 재연결한 클라이언트에는 최신 회의 데이터를 전달합니다. 현재 채팅의 표시 이름은 각 사용자가 입력합니다.
 
-요청·응답 형식은 [프런트엔드 API 계약](../frontend/README.md#백엔드-연동-계약)을 참고하세요. 자연어 업무 추출을 위한 서버 LLM, 소셜 로그인, 프로젝트 생성 화면, 회원·팀 관리 API와 권한 검증은 후속 범위입니다.
+요청·응답 형식은 [프런트엔드 API 계약](../frontend/README.md#백엔드-연동-계약)을 참고하세요. 소셜 로그인, 프로젝트 생성 화면, 회원·팀 관리 API와 권한 검증은 후속 범위입니다.
 
 개발 모드와 디버그 모드는 `.nest-dev/`에 컴파일합니다. 일반 빌드와 운영 실행은 `dist/`를 사용합니다.
 
 ## 서버 LLM 연동 지점
 
-`POST /api/v1/projects/quantum-engine-v3/meetings/{id}/analysis`가 저장된 회의 버전을 분석하고, 결과를 `Analysis`에 보관합니다. 다음 단계에서는 현재의 샘플 분석 호출을 LLM 분석기로 연결합니다. 프런트에 반환하는 분석 형식과 승인 API는 기존 계약을 사용합니다.
+`POST /api/v1/projects/quantum-engine-v3/meetings/{id}/analysis`가 저장된 회의 버전을 분석하고 결과를 `Analysis`에 보관합니다. `backend/.env`에 `GEMINI_API_KEY`를 설정한 뒤 서버를 재시작하면 Gemini를 사용합니다. 기본 모델은 `gemini-3.5-flash-lite`이며 `GEMINI_MODEL`로 변경할 수 있습니다. `MINUTEBOARD_ANALYSIS_ENGINE=sample`은 샘플 분석을 명시적으로 선택합니다. 키 없이 엔진을 지정하지 않으면 샘플 모드가 동작합니다. 이전 설정에 `MINUTEBOARD_ANALYSIS_ENGINE=gpt`가 있으면 `gemini`로 바꿉니다. 화면에서 Chrome AI를 선택한 경우에는 브라우저 요약을 실행합니다. [Google AI Studio에서 API 키 발급](https://aistudio.google.com/apikey)
 
-분석기는 저장된 회의 원문과 프로젝트 업무를 받아 요약과 변경안을 생성합니다. 응답 검증, 업무 카드 반영, 이력 기록은 서버가 담당하고, 사용자가 승인한 변경만 적용합니다. 준비할 입출력과 평가 사례는 [LLM README](../LLM/README.md)에 있습니다.
+Gemini 모드는 저장된 회의 대화와 프로젝트 업무 필드를 Gemini API에 전송합니다. 백엔드는 구조화 응답에서 근거와 작업 ID를 검증하고, DB 값으로 변경 전후 및 버전 정보를 조립합니다. 모델 호출 동안 PostgreSQL 잠금을 유지하지 않으며, 응답 후 최신 회의·업무를 다시 검증하고 결과를 저장합니다. 기존 검토 화면에서 승인한 변경만 보드와 이력에 반영됩니다.
+
+타입 계약은 `src/analyses/analysis.contract.ts`에 있습니다. [LLM 입력과 평가 사례](../LLM/README.md)
 
 ## 빌드 및 테스트
 
