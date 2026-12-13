@@ -4,20 +4,26 @@ const OverviewFeature = (() => {
   const { STATUSES } = MinuteBoard;
   const { empty, esc, icon, meetingHref, formatTime, statusBadge, diffHead, changes } = BoardUI;
 
-  const currentUser = { name: '대경' };
+  const signedIn = ProjectIdentity.user;
+  const currentUser = { name: signedIn?.displayName ?? '대경' };
   const teams = [
     { name: '서비스 개발', members: [currentUser.name, '민우', '민지'] },
     { name: '플랫폼', members: ['영희', '철수'] }
   ];
   const statusRank = { review: 0, doing: 1, todo: 2 };
-  const isMine = task => task.assignee === currentUser.name;
+  const isMine = task => signedIn ? task.assigneeId === signedIn.id : task.assignee === currentUser.name;
   const avatar = name => '<span class="avatar member-avatar" aria-hidden="true">' + esc([...name][0]) + '</span>';
 
   function renderProfile() {
-    return avatar(currentUser.name) + '<div><strong>' + esc(currentUser.name) + '</strong><small>샘플 프로필</small></div>';
+    return avatar(currentUser.name) + '<div><strong>' + esc(currentUser.name) + '</strong><small>' +
+      (signedIn ? 'MinuteBoard' : '샘플 프로필') + '</small></div>';
   }
 
   function renderMembers() {
+    if (signedIn) return '<summary aria-label="프로젝트 멤버">' + avatar(currentUser.name) + icon('chevron') +
+      '</summary><div class="member-menu panel"><h2>프로젝트 멤버</h2><ul>' + (ProjectIdentity.members ?? [])
+        .map(member => '<li>' + avatar(member.displayName) + ' ' + esc(member.displayName) +
+          (member.id === signedIn.id ? ' <small>나</small>' : '') + '</li>').join('') + '</ul></div>';
     return '<summary aria-label="프로젝트 멤버">' + avatar(currentUser.name) + icon('chevron') + '</summary>' +
       '<div class="member-menu panel"><h2>프로젝트 멤버</h2><p class="muted">샘플 팀</p>' + teams.map(team =>
         '<details class="member-team"><summary>' + esc(team.name) + ' <span>' + team.members.length +

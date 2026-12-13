@@ -4,7 +4,7 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
   const { $, badge, button, closeButton, empty, esc, formatTime, icon, showDialog } = BoardUI;
   const { localDate, sampleText, validateAnalysis, meetingTranscript, MEETING_TEXT_LIMIT } = MinuteBoard;
   const editors = new Map();
-  let author = '나';
+  let author = ProjectIdentity.user?.displayName.slice(0, 40) ?? '나';
   let analyzingId = null;
   let analysisError;
   const live = Boolean(adapter.openChat);
@@ -106,10 +106,11 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
     const error = analysisError?.meetingId === meeting.id ? analysisError.message : '';
     const result = activeAnalysis(meeting);
     const pending = result?.resolution === undefined ? result?.proposals.length : 0;
+    const canDelete = !ProjectIdentity.user || ProjectIdentity.manager || meeting.authorId === ProjectIdentity.user.id;
     return '<section class="meeting-header panel"><div class="meeting-heading"><span class="hero-icon">' + icon('chat') +
       '</span><div><div class="title-line"><h1>' + esc(meeting.title) + '</h1>' + badge(esc(meeting.date)) +
       '</div><div class="meeting-meta">' + (meeting.text ? '마지막 저장 · ' + formatTime(meeting.updatedAt) : '새 회의록을 열었습니다.') +
-      '</div></div>' + button('회의록 삭제', 'confirm-meeting-delete', 'danger meeting-delete') + '</div>' +
+      '</div></div>' + (canDelete ? button('회의록 삭제', 'confirm-meeting-delete', 'danger meeting-delete') : '') + '</div>' +
       (pending && !analyzing ? '<div class="analysis-banner"><span class="hero-icon compact">' + icon('sparkle') +
         '</span><span><strong>변경사항 제안 ' + pending + '건</strong> · 칸반에 반영할 항목을 선택하세요.</span>' +
         button('검토하기', 'review', 'accent') + '</div>' : '') + '</section><div class="meeting-layout">' +
@@ -140,7 +141,7 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
       (result.keywords.length ? '<div class="tags">' + result.keywords.map(value => badge('#' + esc(value))).join('') + '</div>' : '') +
       (pending ? '<div class="review-callout"><span class="hero-icon compact">' + icon('sparkle') + '</span><strong>' + pending +
         '건의 변경사항이 대기 중입니다.</strong>' + button('변경사항 검토', 'review', 'accent') + '</div>'
-        : '<p class="muted">' + (result.resolution ?? '보드에 추가로 반영할 변경사항이 없습니다.') + '</p>');
+        : '<p class="muted">' + (result.resolution ?? '이번 분석에서 칸반 변경 제안이 0건입니다. 액션 아이템은 위에서 확인할 수 있습니다.') + '</p>');
   }
 
   function openCreate() {

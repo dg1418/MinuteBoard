@@ -4,6 +4,8 @@ const MeetingChat = (() => {
   const { esc, icon, button } = BoardUI;
   const { meetingTranscript, MEETING_TEXT_LIMIT, sampleMessages } = MinuteBoard;
   const clock = new Intl.DateTimeFormat('ko-KR', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul' });
+  const isOwn = (entry, author) => ProjectIdentity.user
+    ? entry.authorId === ProjectIdentity.user.id : entry.author === (author || '나');
 
   function read(meeting) {
     if (Array.isArray(meeting.messages)) return meeting.messages;
@@ -36,10 +38,11 @@ const MeetingChat = (() => {
     const time = entry.createdAt && !Number.isNaN(date.getTime())
       ? '<time datetime="' + esc(entry.createdAt) + '">' + clock.format(date) + '</time>' : '';
     const bubble = '<p class="chat-bubble preserve-lines">' + formatMessage(entry.text) + '</p>';
-    const actions = '<details class="chat-message-actions"><summary aria-label="메시지 옵션">' + icon('more') +
+    const actions = (!ProjectIdentity.user || ProjectIdentity.manager || isOwn(entry, author)) ?
+      '<details class="chat-message-actions"><summary aria-label="메시지 옵션">' + icon('more') +
       '</summary><div>' + button('수정', 'edit-message', 'text-button', '', entry.id) +
-      button('삭제', 'delete-message', 'text-button', '', entry.id) + '</div></details>';
-    if (entry.createdAt && entry.author === (author || '나')) {
+      button('삭제', 'delete-message', 'text-button', '', entry.id) + '</div></details>' : '';
+    if (entry.createdAt && isOwn(entry, author)) {
       return '<li class="chat-message chat-message-own"><div class="chat-message-body">' +
         '<div class="chat-own-line">' + time + bubble + '</div>' + actions + '</div></li>';
     }
@@ -56,7 +59,7 @@ const MeetingChat = (() => {
 
   function render(editor, author, local, analyzing, liveStatus) {
     const ownName = author || '나';
-    const others = [...new Set(editor.messages.filter(entry => entry.createdAt && entry.author !== ownName).map(entry => entry.author))];
+    const others = [...new Set(editor.messages.filter(entry => entry.createdAt && !isOwn(entry, author)).map(entry => entry.author))];
     const avatars = others.slice(0, 3).map(name => '<span class="chat-participant-avatar" title="' + esc(name) + '">' +
       esc([...name].slice(0, 1).join('')) + '</span>').join('');
     const extra = others.length > 3 ? '<span class="chat-participant-avatar">+' + (others.length - 3) + '</span>' : '';
@@ -69,8 +72,8 @@ const MeetingChat = (() => {
       '<span>참여자 ' + (others.length + 1) + '명</span>' + icon('chevron') +
       '</summary><div class="participant-settings"><p class="muted">이 채팅에 표시된 이름</p><ul>' +
       [ownName, ...others].map(name => '<li>' + esc(name) + '</li>').join('') +
-      '</ul><label for="chat-author">내 표시 이름</label><input id="chat-author" maxlength="40" value="' + esc(author) +
-      '" placeholder="나"></div></details></header><ol class="chat-log" role="log" aria-label="회의 메시지" tabindex="0">' +
+      '</ul>' + (ProjectIdentity.user ? '' : '<label for="chat-author">내 표시 이름</label><input id="chat-author" maxlength="40" value="' + esc(author) +
+      '" placeholder="나">') + '</div></details></header><ol class="chat-log" role="log" aria-label="회의 메시지" tabindex="0">' +
       renderMessages(editor.messages, author) +
       '</ol><div class="chat-footer"><form id="chat-form">' +
       (editor.editingId ? '<label for="chat-message">메시지 수정</label>' : '') +

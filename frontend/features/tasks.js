@@ -49,10 +49,17 @@ const TaskFeature = (() => {
   function taskFields(task, prefix = '') {
     const select = (key, options) => '<select name="' + prefix + key + '">' + Object.entries(options).map(([value, label]) =>
       '<option value="' + value + '"' + (task[key] === value ? ' selected' : '') + '>' + label + '</option>').join('') + '</select>';
+    const memberPicker = !prefix && Array.isArray(ProjectIdentity.members);
+    const assignee = memberPicker
+      ? '<input type="hidden" name="assignee" value="' + esc(task.assignee ?? '') + '"><select name="assigneeId"><option value="">미지정</option>' +
+        (task.assignee && !task.assigneeId ? '<option value="legacy" selected>' + esc(task.assignee) + ' (기존)</option>' : '') +
+        ProjectIdentity.members.map(member => '<option value="' + esc(member.id) + '"' +
+          (member.id === task.assigneeId ? ' selected' : '') + '>' + esc(member.displayName) + '</option>').join('') + '</select>'
+      : '<input name="' + prefix + 'assignee" maxlength="60" placeholder="미지정" value="' + esc(task.assignee) + '">';
     return '<label>업무명<input name="' + prefix + 'title" maxlength="120" required value="' + esc(task.title) +
       '"></label><label>설명<textarea name="' + prefix + 'description" maxlength="2000" rows="3">' + esc(task.description) + '</textarea></label>' +
-      '<div class="form-grid"><label>담당자<input name="' + prefix + 'assignee" maxlength="60" placeholder="미지정" value="' + esc(task.assignee) +
-      '"></label><label>마감일<input type="date" name="' + prefix + 'dueDate" value="' + esc(task.dueDate) +
+      '<div class="form-grid"><label>담당자' + assignee +
+      '</label><label>마감일<input type="date" name="' + prefix + 'dueDate" value="' + esc(task.dueDate) +
       '"></label><label>상태' + select('status', STATUSES) + '</label><label>우선순위' + select('priority', PRIORITIES) +
       '</label></div><label>태그<input name="' + prefix + 'tag" maxlength="30" value="' + esc(task.tag) + '"></label><label>스토리 포인트<input type="number" name="' + prefix +
       'storyPoints" min="0" step="1" value="' + esc(task.storyPoints) + '"></label>';
@@ -64,7 +71,9 @@ const TaskFeature = (() => {
     const points = form.elements.namedItem(prefix + 'storyPoints');
     if (points.validity.badInput) throw new Error('스토리 포인트를 숫자로 입력해 주세요.');
     values.storyPoints = values.storyPoints === '' ? null : Number(values.storyPoints);
-    return validateTask(values);
+    const checked = validateTask(values);
+    const assigneeId = data.get('assigneeId');
+    return !prefix && typeof assigneeId === 'string' && assigneeId !== 'legacy' ? { ...checked, assigneeId } : checked;
   }
 
   function bind({ state, adapter, main, dialog, perform, acceptSnapshot, render, notify, showError }) {

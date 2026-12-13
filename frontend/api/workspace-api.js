@@ -5,8 +5,8 @@ const WorkspaceAPI = (() => {
     ? require('../workspace.js') : MinuteBoard;
   const check = (condition, message) => { if (!condition) throw new Error(message); };
 
-  function makeHttp(base, fetcher = globalThis.fetch.bind(globalThis)) {
-    const route = base.replace(/\/+$/, '') + '/projects/' + PROJECT;
+  function makeHttp(base, fetcher = globalThis.fetch.bind(globalThis), projectId = PROJECT) {
+    const route = base.replace(/\/+$/, '') + '/projects/' + encodeURIComponent(projectId);
     async function request(path, method = 'GET', payload) {
       const response = await fetcher(route + path, {
         method, headers: payload === undefined ? { Accept: 'application/json' }
@@ -20,22 +20,23 @@ const WorkspaceAPI = (() => {
     }
     return {
       mode: 'http', persistent: true,
-      openChat: (id, handlers) => openChat(base, id, handlers),
+      openChat: (id, handlers) => openChat(base, id, handlers, projectId),
       snapshot: () => request(''),
       saveMeeting: (target, values, version) => request('/meetings' + (target ? '/' + encodeURIComponent(target) : ''),
         target ? 'PATCH' : 'POST', { ...validateMeeting(values), ...(target ? { version } : {}) }),
       deleteMeeting: (target, version) => request('/meetings/' + encodeURIComponent(target), 'DELETE', { version }),
       analyze: (target, version) => request('/meetings/' + encodeURIComponent(target) + '/analysis', 'POST', { version }),
       saveTask: (target, values, version) => request('/tasks' + (target ? '/' + encodeURIComponent(target) : ''),
-        target ? 'PATCH' : 'POST', { ...validateTask(values), ...(target ? { version } : {}) }),
+        target ? 'PATCH' : 'POST', { ...validateTask(values), ...(typeof values.assigneeId === 'string' && { assigneeId: values.assigneeId }), ...(target ? { version } : {}) }),
       deleteTask: (target, version) => request('/tasks/' + encodeURIComponent(target), 'DELETE', { version }),
       resolve: (target, payload) => request('/analyses/' + encodeURIComponent(target) + '/resolve', 'POST', payload)
     };
   }
 
-  function openChat(base, meetingId, { onMeeting, onDelete, onStatus }) {
+  function openChat(base, meetingId, { onMeeting, onDelete, onStatus }, projectId) {
     const url = new URL('/ws/chat', new URL(base, location.href));
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    if (projectId !== PROJECT) url.searchParams.set('projectId', projectId);
     let socket;
     let retry;
     let stopped = false;

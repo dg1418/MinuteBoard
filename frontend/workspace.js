@@ -115,7 +115,8 @@ const MinuteBoard = (() => {
       check(createdAt === null || (typeof createdAt === 'string' && !Number.isNaN(Date.parse(createdAt))),
         '메시지 작성 시각을 확인해 주세요.');
       ids.add(id);
-      return { id, author: author.trim(), text: text.trim(), createdAt };
+      return { id, author: author.trim(), text: text.trim(), createdAt,
+        ...(typeof message.authorId === 'string' && { authorId: message.authorId }) };
     });
   }
 
@@ -250,9 +251,11 @@ const MinuteBoard = (() => {
       const values = validateTask(input);
       const before = draft.tasks.find(task => task.id === target);
       check(!target || (before && before.updatedAt === expectedVersion), '업무가 변경되었습니다. 새로고침 후 다시 시도해 주세요.');
-      if (before && sameValues(before, values)) return;
+      const assigneeId = typeof input.assigneeId === 'string' ? input.assigneeId : undefined;
+      if (before && sameValues(before, values) && (assigneeId === undefined || assigneeId === (before.assigneeId ?? ''))) return;
       const at = nextVersion(before?.updatedAt);
-      const after = { ...values, id: before?.id ?? 'MB-' + id().slice(0, 8).toUpperCase(), createdAt: before?.createdAt ?? at, updatedAt: at };
+      const after = { ...values, id: before?.id ?? 'MB-' + id().slice(0, 8).toUpperCase(), createdAt: before?.createdAt ?? at, updatedAt: at,
+        ...(assigneeId && { assigneeId }) };
       if (before) draft.tasks[draft.tasks.indexOf(before)] = after;
       else draft.tasks.push(after);
       record(draft, before ?? null, after, meetingId);

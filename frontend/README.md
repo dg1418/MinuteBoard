@@ -4,6 +4,8 @@ MinuteBoard는 단일 프로젝트의 회의 대화를 정리하고, 사용자�
 
 ## 실행 방법
 
+NestJS에서 `/`을 열면 Google·카카오 로그인과 개인·워크스페이스 프로젝트, 초대 알림, 내 할 일에 접근할 수 있습니다. 프로젝트 보드는 `/projects/{projectId}`, 공개 데모는 `/projects/quantum-engine-v3`입니다. 아래 프로토타입 기획 내용은 초기 데모의 범위를 기록합니다. [서버 실행 및 로그인 설정](../backend/README.md)
+
 [index.html](index.html)을 브라우저에서 열면 별도 빌드나 패키지 설치 없이 실행됩니다. 정적 서버에서도 실행할 수 있습니다. 기본 로컬 모드는 브라우저 저장소와 샘플 형식의 텍스트 분석을 사용합니다.
 
 ## 현재 구현
@@ -97,7 +99,7 @@ node --test frontend/tests/workflow.test.cjs
 
 ## 백엔드 연동 계약
 
-NestJS 서버에서 화면을 열면 `minuteboard-api` 메타 태그에 `/api/v1`이 자동으로 설정됩니다. 별도의 정적 서버로 제공할 경우 해당 메타 태그를 직접 설정합니다. 로컬 백엔드 실행 방법은 [백엔드 README](../backend/README.md)를 참고하세요. `workspace.js`의 HTTP 어댑터는 모든 경로에 `/api/v1/projects/quantum-engine-v3`를 앞에 붙입니다. 아래 경로는 그 뒤에 이어지는 상대 경로입니다.
+NestJS 서버에서 프로젝트 화면을 열면 `minuteboard-api` 메타 태그에 `/api/v1`이 자동으로 설정됩니다. 별도의 정적 서버로 제공할 경우 해당 메타 태그를 직접 설정합니다. `api/workspace-api.js`의 HTTP 어댑터는 현재 프로젝트 ID로 `/api/v1/projects/{projectId}`를 구성합니다. 아래 경로는 그 뒤에 이어지는 상대 경로입니다. [백엔드 README](../backend/README.md)
 
 | 메서드 | 경로 | JSON 요청 | JSON 응답 |
 | --- | --- | --- | --- |

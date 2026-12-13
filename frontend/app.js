@@ -3,7 +3,17 @@
 (() => {
   const { $, esc, icon, meetingHref } = BoardUI;
   const apiBase = $('meta[name="minuteboard-api"]').content.trim();
-  const adapter = apiBase ? WorkspaceAPI.makeHttp(apiBase) : MinuteBoard.makeLocal();
+  const projectId = location.pathname.match(/^\/projects\/([^/]+)$/)?.[1];
+  const adapter = apiBase ? WorkspaceAPI.makeHttp(apiBase, undefined, projectId) : MinuteBoard.makeLocal();
+  if (ProjectIdentity.title) {
+    $('.project').lastChild.textContent = ' ' + ProjectIdentity.title;
+    document.title = 'MinuteBoard · ' + ProjectIdentity.title;
+  }
+  if (apiBase) {
+    const brand = $('.brand');
+    brand.href = '/';
+    brand.title = '내 작업공간';
+  }
   const main = $('#main');
   const dialog = $('#dialog');
   const state = { snapshot: null, analysis: null, busy: false, engine: apiBase ? 'http' : 'sample' };

@@ -1,5 +1,10 @@
 'use strict';
 
+const ProjectIdentity = (() => {
+  const value = document.querySelector('meta[name="minuteboard-project"]')?.content;
+  return value ? JSON.parse(decodeURIComponent(value)) : {};
+})();
+
 const BoardUI = (() => {
   const { STATUSES, PRIORITIES, FIELDS } = MinuteBoard;
   const $ = selector => document.querySelector(selector);
