@@ -3,10 +3,12 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
   HttpCode,
   Param,
   Patch,
   Post,
+  Put,
 } from '@nestjs/common';
 import { PROJECT_ROUTE, versionOf } from '../common/project-api';
 import { ProjectsService } from '../projects/projects.service';
@@ -34,5 +36,18 @@ export class MeetingsController {
   @HttpCode(200)
   analyze(@Param('id') id: string, @Body() body: AnalyzeMeetingRequest) {
     return this.projects.analyze(id, versionOf(body));
+  }
+
+  @Get('meetings/:id/analysis')
+  savedAnalysis(@Param('id') id: string) {
+    return this.projects.savedAnalysis(id);
+  }
+
+  @Put('meetings/:id/analysis')
+  saveSummary(
+    @Param('id') id: string,
+    @Body() body: { version?: unknown; summary?: unknown },
+  ) {
+    return this.projects.saveChromeSummary(id, versionOf(body), body?.summary);
   }
 }

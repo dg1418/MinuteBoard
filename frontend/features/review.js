@@ -37,6 +37,7 @@ function bindReviewFeature({ state, adapter, main, dialog, route, perform, accep
     await perform(async () => {
       acceptSnapshot(await adapter.resolve(state.analysis.id, { approved }));
       state.analysis.resolution = approved.length ? '선택한 ' + approved.length + '건을 칸반에 반영했습니다.' : '변경안을 모두 거부했습니다.';
+      meetings.storeLocalAnalysis(state.analysis);
       dialog.close();
       render();
       notify(state.analysis.resolution);

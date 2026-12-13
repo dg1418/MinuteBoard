@@ -109,6 +109,7 @@
     $('#meeting-nav-list').innerHTML = sortedMeetings().map(item =>
       '<a href="' + meetingHref(item.id) + '"' + (view === 'meetings' && meeting?.id === item.id ? ' aria-current="page"' : '') +
       '><span class="dot"></span><span>' + esc(item.title) + '<small>' + esc(item.date) + '</small></span></a>').join('');
+    meetings.loadSavedAnalysis(view === 'meetings' ? meeting?.id : undefined);
     main.innerHTML = '<p id="page-error" class="error" role="alert" hidden></p>' + views[view](meeting);
     meetings.connect(view === 'meetings' ? meeting?.id : undefined);
   }

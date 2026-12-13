@@ -95,6 +95,126 @@ database('MinuteBoard projects and invitations', () => {
       .get(prefix + path)
       .set('Cookie', cookie ?? '');
 
+  it('exchanges a signed-in OAuth grant for a project-scoped MCP connection', async () => {
+    const names = ['MCP_CLIENT_ID', 'MCP_CLIENT_SECRET', 'MCP_REDIRECT_URI'];
+    const previous = names.map((name) => process.env[name]);
+    const client = 'minuteboard-e2e';
+    const secret = randomUUID();
+    const redirect = 'https://example.com/oauth';
+    process.env.MCP_CLIENT_ID = client;
+    process.env.MCP_CLIENT_SECRET = secret;
+    process.env.MCP_REDIRECT_URI = redirect;
+    try {
+      const member = await account('MCP 사용자');
+      const other = await account('다른 사용자');
+      const project = (
+        await send('/projects', member.cookie, {
+          title: 'MCP 프로젝트',
+        }).expect(201)
+      ).body as ProjectResponse;
+      const privateProject = (
+        await send('/projects', other.cookie, {
+          title: '다른 프로젝트',
+        }).expect(201)
+      ).body as ProjectResponse;
+      projects.push(project.id, privateProject.id);
+      const api = request(app.getHttpServer());
+      const verifier = randomUUID() + randomUUID();
+      const resource = origin() + '/mcp';
+      await api.post('/mcp').send({}).expect(401);
+      await api.get('/.well-known/oauth-protected-resource/mcp').expect(200);
+      const authorize = await api
+        .get('/mcp/oauth/authorize')
+        .query({
+          client_id: client,
+          redirect_uri: redirect,
+          response_type: 'code',
+          resource,
+          state: 'example',
+          code_challenge: hash(verifier),
+          code_challenge_method: 'S256',
+        })
+        .expect(302);
+      const consent = new URL(String(authorize.headers.location), origin());
+      const approve = await api
+        .post(consent.pathname)
+        .set('Origin', origin())
+        .set('Cookie', member.cookie)
+        .type('form')
+        .send({
+          request: consent.searchParams.get('request'),
+          decision: 'allow',
+        })
+        .expect(303);
+      const callback = new URL(String(approve.headers.location));
+      expect(callback.searchParams.get('iss')).toBe(origin());
+      expect(callback.searchParams.get('state')).toBe('example');
+      const payload = {
+        client_id: client,
+        client_secret: secret,
+        redirect_uri: redirect,
+        grant_type: 'authorization_code',
+        code: callback.searchParams.get('code'),
+        code_verifier: verifier,
+        resource,
+      };
+      const exchanged = await api
+        .post('/mcp/oauth/token')
+        .type('form')
+        .send(payload)
+        .expect(200);
+      await api.post('/mcp/oauth/token').type('form').send(payload).expect(400);
+      const { access_token } = exchanged.body as { access_token: string };
+      const rpc = (method: string, params?: object) =>
+        api
+          .post('/mcp')
+          .set('Authorization', 'Bearer ' + access_token)
+          .set('Accept', 'application/json, text/event-stream')
+          .send({ jsonrpc: '2.0', id: 1, method, params })
+          .expect(200);
+      await rpc('initialize', {
+        protocolVersion: '2025-03-26',
+        capabilities: {},
+        clientInfo: { name: 'test', version: '1' },
+      });
+      const listed = await rpc('tools/list');
+      expect(listed.body).toMatchObject({
+        result: {
+          tools: expect.arrayContaining([
+            expect.objectContaining({ name: 'create_task' }),
+          ]),
+        },
+      });
+      const denied = await rpc('tools/call', {
+        name: 'get_project',
+        arguments: { projectId: privateProject.id },
+      });
+      expect(denied.body).toMatchObject({ result: { isError: true } });
+      const created = await rpc('tools/call', {
+        name: 'create_task',
+        arguments: { projectId: project.id, title: 'MCP로 추가' },
+      });
+      expect(created.body).toMatchObject({
+        result: { content: [{ text: expect.stringContaining('MCP로 추가') }] },
+      });
+      await api
+        .post('/mcp/oauth/disconnect')
+        .set('Origin', origin())
+        .set('Cookie', member.cookie)
+        .expect(303);
+      await api
+        .post('/mcp')
+        .set('Authorization', 'Bearer ' + access_token)
+        .send({})
+        .expect(401);
+    } finally {
+      names.forEach((name, index) => {
+        if (previous[index] === undefined) delete process.env[name];
+        else process.env[name] = previous[index];
+      });
+    }
+  });
+
   function chat(projectId: string, cookie: string) {
     const server = app.getHttpServer() as unknown as Server;
     const { port } = server.address() as AddressInfo;

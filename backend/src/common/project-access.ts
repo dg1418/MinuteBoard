@@ -18,6 +18,14 @@ export async function accessProject(
 ): Promise<ProjectAccess> {
   if (projectId === workspace.PROJECT) return { projectId, manager: true };
   const user = await accounts.requireUser(cookie);
+  return accessMemberProject(accounts, projectId, user);
+}
+
+export async function accessMemberProject(
+  accounts: Accounts,
+  projectId: string,
+  user: NonNullable<ProjectAccess['user']>,
+): Promise<ProjectAccess> {
   const membership = await accounts.db.projectMember.findUnique({
     where: { projectId_userId: { projectId, userId: user.id } },
     include: { project: { select: { workspaceId: true } } },

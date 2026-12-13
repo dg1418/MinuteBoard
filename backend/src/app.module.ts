@@ -7,6 +7,8 @@ import { TasksModule } from './tasks/tasks.module';
 import { AnalysesModule } from './analyses/analyses.module';
 import { ChatModule } from './chat/chat.module';
 import { PlatformModule } from './platform.module';
+import { McpAuthController } from './mcp/mcp-auth.controller';
+import { McpController } from './mcp/mcp.controller';
 
 @Module({
   imports: [
@@ -17,7 +19,7 @@ import { PlatformModule } from './platform.module';
     AnalysesModule,
     ChatModule,
   ],
-  controllers: [AppController],
+  controllers: [AppController, McpAuthController, McpController],
   providers: [AppService],
 })
 export class AppModule {}

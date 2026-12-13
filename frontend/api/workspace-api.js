@@ -26,6 +26,8 @@ const WorkspaceAPI = (() => {
         target ? 'PATCH' : 'POST', { ...validateMeeting(values), ...(target ? { version } : {}) }),
       deleteMeeting: (target, version) => request('/meetings/' + encodeURIComponent(target), 'DELETE', { version }),
       analyze: (target, version) => request('/meetings/' + encodeURIComponent(target) + '/analysis', 'POST', { version }),
+      savedAnalysis: (target) => request('/meetings/' + encodeURIComponent(target) + '/analysis', 'GET'),
+      saveChromeSummary: (target, version, summary) => request('/meetings/' + encodeURIComponent(target) + '/analysis', 'PUT', { version, summary }),
       saveTask: (target, values, version) => request('/tasks' + (target ? '/' + encodeURIComponent(target) : ''),
         target ? 'PATCH' : 'POST', { ...validateTask(values), ...(typeof values.assigneeId === 'string' && { assigneeId: values.assigneeId }), ...(target ? { version } : {}) }),
       deleteTask: (target, version) => request('/tasks/' + encodeURIComponent(target), 'DELETE', { version }),

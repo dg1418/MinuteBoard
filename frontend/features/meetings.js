@@ -11,6 +11,41 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
   let chat;
   let chatMeetingId;
   let chatStatus = '채팅 연결 중';
+  let openedAnalysisId;
+  let analysisLoad = 0;
+  const localAnalysisKey = id => 'minuteboard.meetingAnalysis.' + id;
+
+  function storeLocalAnalysis(analysis) {
+    if (adapter.savedAnalysis || !analysis) return;
+    try { localStorage.setItem(localAnalysisKey(analysis.meetingId), JSON.stringify(analysis)); }
+    catch { /* Keep the result in the current tab. */ }
+  }
+
+  function loadSavedAnalysis(meetingId) {
+    if (openedAnalysisId === meetingId) return;
+    openedAnalysisId = meetingId;
+    const request = ++analysisLoad;
+    if (!meetingId) return;
+    if (state.analysis?.meetingId !== meetingId) state.analysis = null;
+    if (!adapter.savedAnalysis) {
+      try {
+        const stored = JSON.parse(localStorage.getItem(localAnalysisKey(meetingId)) ?? 'null');
+        if (stored?.meetingId === meetingId && typeof stored.summary === 'string') {
+          state.analysis = { ...stored, proposals: [] };
+        }
+      } catch { /* A new analysis can still be run. */ }
+      return;
+    }
+    void adapter.savedAnalysis(meetingId).then(({ analysis }) => {
+      if (request !== analysisLoad || route().meeting?.id !== meetingId) return;
+      state.analysis = analysis;
+      if (!state.busy && !dialog.open) refreshMeetingView();
+    }).catch(error => {
+      if (request !== analysisLoad || route().meeting?.id !== meetingId) return;
+      analysisError = { meetingId, message: error.message };
+      if (!state.busy && !dialog.open) refreshMeetingView();
+    });
+  }
   const splitKey = 'minuteboard.meetingSplit';
   let split = 60;
   try {
@@ -128,7 +163,8 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
 
   function activeAnalysis(meeting) {
     const { analysis } = state;
-    return meeting && analysis?.meetingId === meeting.id && analysis.meetingVersion === meeting.updatedAt ? analysis : null;
+    if (!meeting || analysis?.meetingId !== meeting.id) return null;
+    return analysis.meetingVersion === meeting.updatedAt ? analysis : { ...analysis, stale: true, proposals: [] };
   }
 
   function editorFor(meeting) {
@@ -162,6 +198,7 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
       '</div><div class="cover"><span>' + icon('folder') + 'Sprint Architecture</span></div><div class="notes-title"><span class="document-icon">' +
       icon('note') + '</span><h2>' + esc(meeting.title) + ' 회의록</h2></div>' +
       (error ? '<p class="error" role="alert">' + esc(error) + '</p>' : '') +
+      (result?.stale ? '<p class="muted">이전 분석 회의록입니다. 최근 채팅을 반영하려면 다시 분석하세요.</p>' : '') +
       (analyzing ? '<div class="note-summary" role="status"><h3>회의 내용을 정리하고 있습니다</h3><p id="analysis-progress">회의 내용을 분석하는 중입니다.</p></div>'
         : renderNotes(result, pending)) + '</article></div>';
   }
@@ -301,6 +338,7 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
       }
 
       const engine = state.engine;
+      ++analysisLoad;
       analyzingId = saved.id;
       analysisError = null;
       renderPage();
@@ -311,10 +349,14 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
               if (progress && route().meeting?.id === saved.id) progress.textContent = message;
             })
           : await adapter.analyze(saved.id, saved.updatedAt);
-        state.analysis = {
+        const validated = {
           ...validateAnalysis(result, saved, state.snapshot.tasks),
           engine: engine === 'http' && ['sample', 'gemini'].includes(result.engine) ? result.engine : engine
         };
+        state.analysis = engine === 'chrome' && adapter.saveChromeSummary
+          ? await adapter.saveChromeSummary(saved.id, saved.updatedAt, result.summary)
+          : validated;
+        storeLocalAnalysis(state.analysis);
         const count = state.analysis.proposals.length;
         notify(count ? '변경안 ' + count + '건을 분석했습니다.' : '회의록 분석을 마쳤습니다.');
       } catch (error) {
@@ -343,6 +385,9 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
       acceptSnapshot(await adapter.deleteMeeting(meeting.id, meeting.updatedAt));
       editors.delete(meeting.id);
       if (state.analysis?.meetingId === meeting.id) state.analysis = null;
+      if (!adapter.savedAnalysis) {
+        try { localStorage.removeItem(localAnalysisKey(meeting.id)); } catch { /* Storage unavailable. */ }
+      }
       if (analysisError?.meetingId === meeting.id) analysisError = null;
       dialog.close();
       history.replaceState(null, '', '#meetings');
@@ -433,5 +478,5 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
     }
   });
 
-  return { render, openCreate, activeAnalysis, connect };
+  return { render, openCreate, activeAnalysis, connect, loadSavedAnalysis, storeLocalAnalysis };
 }

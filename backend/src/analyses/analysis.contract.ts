@@ -51,6 +51,6 @@ export interface AnalysisResponse extends AnalysisNotes {
   id: string;
   meetingId: string;
   meetingVersion: string;
-  engine: 'sample' | 'gemini';
+  engine: 'sample' | 'gemini' | 'chrome';
   proposals: AnalysisProposal[];
 }

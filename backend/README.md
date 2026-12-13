@@ -64,6 +64,16 @@ Gemini 모드는 저장된 회의 대화와 프로젝트 업무 필드를 Gemini
 
 타입 계약은 `src/analyses/analysis.contract.ts`에 있습니다. [LLM 입력과 평가 사례](../LLM/README.md)
 
+## 저장된 회의록과 MCP 연결
+
+완료된 분석은 PostgreSQL에 저장됩니다. 회의 화면을 다시 열면 최신 저장본을 보여주며, 재분석에 성공하면 최신 저장본이 바뀝니다. 이전 분석이 다룬 채팅 버전과 현재 버전이 다르면 이를 표시합니다. Chrome AI 요약도 서버 모드에서는 같은 저장소를 사용합니다.
+
+MCP는 프로젝트·칸반·저장 회의록 조회와 업무 생성·수정을 제공합니다. 삭제와 AI 제안 승인에는 기존 UI를 사용합니다.
+
+1. 배포 서버에 공개 HTTPS `APP_ORIGIN`, `MCP_CLIENT_ID`, 임의의 32자 이상 `MCP_CLIENT_SECRET`을 설정합니다. `MCP_REDIRECT_URI`는 ChatGPT 등록 화면에서 안내하는 콜백 주소로 설정합니다. 현재 안정 콜백을 사용하는 연결의 예는 `https://chatgpt.com/connector_platform_oauth_redirect`입니다. [OpenAI OAuth 안내](https://developers.openai.com/plugins/build/auth#redirect-url)
+2. 마이그레이션을 적용하고 서버를 재시작합니다. ChatGPT Plugins에서 커스텀 MCP 서버를 만들고 `{APP_ORIGIN}/mcp`와 OAuth의 고정 클라이언트 ID·Secret을 입력합니다. [커스텀 MCP 연결 안내](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
+3. MinuteBoard에 로그인하고 권한을 승인합니다. Dot에 커스텀 앱이 노출되는지는 계정 환경에 따라 확인해야 합니다. 연결을 끊으려면 MinuteBoard 내 계정에서 **AI 연결 해제**를 누릅니다.
+
 ## 빌드 및 테스트
 
 ```sh

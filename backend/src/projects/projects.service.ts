@@ -17,6 +17,7 @@ import type {
 // Load the generated Node entry directly for Node 22.17 on Windows.
 import { Prisma } from '.prisma/client/index.js';
 import { EventEmitter } from 'node:events';
+import { randomUUID } from 'node:crypto';
 import type { ChatCommand, ChatMessage } from '../chat/chat-message';
 import { isDeepStrictEqual } from 'node:util';
 import { AnalysisData, Snapshot, workspace } from './workspace';
@@ -390,11 +391,16 @@ export class ProjectsService {
     tx: Prisma.TransactionClient,
     result: AnalysisResponse,
   ) {
+    const latest = await this.latestAnalysis(tx, result.meetingId);
+    const savedAt = new Date(
+      Math.max(Date.now(), (latest?.savedAt?.getTime() ?? 0) + 1),
+    );
     await tx.analysis.create({
       data: {
         projectId: this.projectId,
         id: result.id,
         meetingId: result.meetingId,
+        savedAt,
         data: {
           ...result,
           proposals: result.proposals.map(({ before, after, ...proposal }) => ({
@@ -406,6 +412,91 @@ export class ProjectsService {
       },
     });
     return result;
+  }
+
+  private async latestAnalysis(
+    tx: Prisma.TransactionClient,
+    meetingId: string,
+  ) {
+    const where = { projectId: this.projectId, meetingId };
+    return (
+      (await tx.analysis.findFirst({
+        where: { ...where, savedAt: { not: null } },
+        orderBy: [{ savedAt: 'desc' }, { id: 'desc' }],
+      })) ??
+      (await tx.analysis.findMany({ where })).sort(
+        (a, b) =>
+          String((b.data as AnalysisData).meetingVersion).localeCompare(
+            String((a.data as AnalysisData).meetingVersion),
+          ) ||
+          Number(Boolean(b.resolvedAt)) - Number(Boolean(a.resolvedAt)) ||
+          b.id.localeCompare(a.id),
+      )[0]
+    );
+  }
+
+  savedAnalysis(id: string) {
+    return this.transaction(async (tx, snapshot) => {
+      const meeting = this.findMeeting(snapshot, id);
+      const row = await this.latestAnalysis(tx, id);
+      if (!row) return { analysis: null };
+      const analysis = row.data as unknown as AnalysisResponse;
+      const stale = analysis.meetingVersion !== meeting.updatedAt;
+      const canReview =
+        !stale &&
+        !row.resolvedAt &&
+        analysis.proposals.every(
+          (proposal) =>
+            proposal.kind === 'create' ||
+            snapshot.tasks.some(
+              (task) =>
+                task.id === proposal.taskId &&
+                task.updatedAt === proposal.taskVersion,
+            ),
+        );
+      return {
+        analysis: {
+          ...analysis,
+          proposals: canReview ? analysis.proposals : [],
+          ...(row.resolvedAt && {
+            resolution: '이 분석의 변경안 검토를 마쳤습니다.',
+          }),
+          ...(stale && { stale: true }),
+          ...(!canReview &&
+            !stale &&
+            !row.resolvedAt && {
+              resolution: '업무가 변경되었습니다. 다시 분석해 주세요.',
+            }),
+        },
+      };
+    });
+  }
+
+  saveChromeSummary(id: string, version: string, summary: unknown) {
+    if (
+      typeof summary !== 'string' ||
+      !summary.trim() ||
+      summary.length > 20000
+    )
+      throw new BadRequestException('회의 요약 내용을 확인하세요.');
+    return this.transaction(async (tx, snapshot) => {
+      const meeting = this.findMeeting(snapshot, id);
+      if (meeting.updatedAt !== version)
+        throw new ConflictException(
+          '회의록이 변경되었습니다. 다시 분석해 주세요.',
+        );
+      return this.saveAnalysis(tx, {
+        id: randomUUID(),
+        meetingId: id,
+        meetingVersion: version,
+        engine: 'chrome',
+        summary: summary.trim(),
+        decisions: [],
+        actionItems: [],
+        keywords: [],
+        proposals: [],
+      });
+    });
   }
 
   async analyze(id: string, version: string): Promise<AnalysisResponse> {
@@ -477,7 +568,11 @@ export class ProjectsService {
     return this.transaction(async (tx, before) => {
       const key = { projectId_id: { projectId: this.projectId, id } };
       const row = await tx.analysis.findUnique({ where: key });
-      if (!row || row.resolvedAt)
+      if (
+        !row ||
+        row.resolvedAt ||
+        (await this.latestAnalysis(tx, row.meetingId))?.id !== row.id
+      )
         throw new ConflictException(
           '분석 결과가 만료되었습니다. 다시 분석해 주세요.',
         );

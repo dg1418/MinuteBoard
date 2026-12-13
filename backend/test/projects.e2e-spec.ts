@@ -91,6 +91,10 @@ databaseSuite('Projects API with PostgreSQL', () => {
       });
     const first = (await analyze()).body as Analysis;
     await api
+      .get(meetingPath + '/analysis')
+      .expect(200)
+      .expect({ analysis: first });
+    await api
       .patch(base + '/tasks/' + task.id)
       .send({
         ...original,
@@ -103,10 +107,26 @@ databaseSuite('Projects API with PostgreSQL', () => {
     expect((await api.get(base).expect(200)).body).toEqual(before);
 
     const retry = (await analyze()).body as Analysis;
+    await api
+      .get(meetingPath + '/analysis')
+      .expect(200)
+      .expect({ analysis: retry });
     const responses = await Promise.all([resolve(retry), resolve(retry)]);
     expect(responses.map((response) => response.status).sort()).toEqual([
       200, 409,
     ]);
+    await api
+      .get(meetingPath + '/analysis')
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body).toMatchObject({
+          analysis: {
+            id: retry.id,
+            proposals: [],
+            resolution: expect.any(String),
+          },
+        });
+      });
     const final = (await api.get(base).expect(200)).body as Snapshot;
     expect(final.tasks.find((row) => row.id === task.id)?.dueDate).toBe(
       '2026-12-07',

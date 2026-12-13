@@ -282,37 +282,49 @@ export class PlatformController {
   async home(@Headers('cookie') cookie: string) {
     const user = await this.accounts.user(cookie);
     if (!user) return { user: null };
-    const [projects, workspaces, tasks, invitations] = await Promise.all([
-      this.db.projectMember.findMany({
-        where: { userId: user.id },
-        include: { project: true },
-        orderBy: { joinedAt: 'desc' },
-      }),
-      this.db.workspaceMember.findMany({
-        where: { userId: user.id },
-        include: { workspace: true },
-      }),
-      this.db.task.findMany({
-        where: {
-          project: { members: { some: { userId: user.id } } },
-          data: { path: ['assigneeId'], equals: user.id },
-        },
-      }),
-      user.email
-        ? this.db.invitation.findMany({
-            where: { email: user.email, expiresAt: { gt: new Date() } },
-            orderBy: { createdAt: 'desc' },
-            take: 50,
-            include: {
-              sender: { select: { displayName: true } },
-              project: { select: { title: true } },
-              workspace: { select: { name: true } },
+    const [projects, workspaces, tasks, invitations, mcpLinked] =
+      await Promise.all([
+        this.db.projectMember.findMany({
+          where: { userId: user.id },
+          include: { project: true },
+          orderBy: { joinedAt: 'desc' },
+        }),
+        this.db.workspaceMember.findMany({
+          where: { userId: user.id },
+          include: { workspace: true },
+        }),
+        this.db.task.findMany({
+          where: {
+            project: { members: { some: { userId: user.id } } },
+            data: { path: ['assigneeId'], equals: user.id },
+          },
+        }),
+        user.email
+          ? this.db.invitation.findMany({
+              where: { email: user.email, expiresAt: { gt: new Date() } },
+              orderBy: { createdAt: 'desc' },
+              take: 50,
+              include: {
+                sender: { select: { displayName: true } },
+                project: { select: { title: true } },
+                workspace: { select: { name: true } },
+              },
+            })
+          : [],
+        this.db.mcpCredential
+          .findFirst({
+            where: {
+              userId: user.id,
+              kind: 'refresh',
+              expiresAt: { gt: new Date() },
             },
+            select: { tokenHash: true },
           })
-        : [],
-    ]);
+          .then((credential) => Boolean(credential)),
+      ]);
     return {
       user,
+      mcpLinked,
       projects,
       workspaces,
       tasks,

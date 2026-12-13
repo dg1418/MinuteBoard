@@ -1,0 +1,1 @@
+ALTER TABLE "Analysis" ADD COLUMN "savedAt" TIMESTAMP(3);

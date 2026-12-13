@@ -179,6 +179,7 @@ function render() {
   }
   $('greeting').textContent = user.displayName + '님의 프로젝트와 할 일';
   $('account-email').textContent = user.email || '초대를 보내거나 수락하려면 이메일을 인증하세요.';
+  $('disconnect-mcp').hidden = !home.mcpLinked;
   $('profile-name').textContent = user.displayName;
   const avatar = $('profile-avatar');
   avatar.hidden = !/^https?:\/\//i.test(user.avatarUrl ?? '');
