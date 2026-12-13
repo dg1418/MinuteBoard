@@ -23,6 +23,14 @@ describe('AppController (e2e)', () => {
       .get('/')
       .expect(200)
       .expect('Content-Type', /html/)
+      .expect(/Google로 계속하기/)
+      .expect(/카카오로 계속하기/);
+  });
+
+  it('serves the existing board at the demo project URL', () => {
+    return request(app.getHttpServer())
+      .get('/projects/quantum-engine-v3')
+      .expect(200)
       .expect(/minuteboard-api" content="\/api\/v1"/);
   });
 

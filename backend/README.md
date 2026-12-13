@@ -18,9 +18,13 @@ npm run start:dev
 
 [http://127.0.0.1:3000](http://127.0.0.1:3000)을 열면 서버에 연결된 화면을 사용할 수 있습니다. 프로젝트 스냅샷은 `GET /api/v1/projects/quantum-engine-v3`에서 확인합니다. 프로젝트의 첫 요청에서 빈 프로젝트를 만듭니다. 브라우저에서 파일을 직접 열어 사용하던 로컬 데이터와 PostgreSQL 데이터는 각 저장소에서 관리됩니다.
 
-서버는 시작할 때 `backend/.env`를 읽습니다. 실행 환경에 이미 설정된 값이 우선합니다. `.env`를 변경한 뒤에는 개발 서버를 다시 시작합니다. 서버는 기본적으로 루프백 주소에 바인딩합니다. `PORT`와 `HOST`는 실행 환경 변수로 지정할 수 있습니다. Compose의 DB 비밀번호는 로컬 개발용입니다. 프로젝트 API의 로그인 및 권한 검증은 구축 예정입니다. 프로젝트와 사용자 관계는 [백엔드 설계](ARCHITECTURE.md)에 정리되어 있습니다.
+서버는 시작할 때 `backend/.env`를 읽습니다. 실행 환경에 이미 설정된 값이 우선합니다. `.env`를 변경한 뒤에는 개발 서버를 다시 시작합니다. 서버는 기본적으로 루프백 주소에 바인딩합니다. `PORT`와 `HOST`는 실행 환경 변수로 지정할 수 있습니다. Compose의 DB 비밀번호는 로컬 개발용입니다. 프로젝트와 사용자 관계는 [백엔드 설계](ARCHITECTURE.md)에 정리되어 있습니다.
 
 ## 구현 범위
+
+- 메인 화면에서 Google·카카오 로그인, 개인·워크스페이스 프로젝트 생성, 초대 알림과 내 업무 확인
+- 가입자에게 내부 알림, 미가입자에게 이메일 초대, 이메일 검증 후 공통 수락·거절 처리
+- 프로젝트별 URL과 사용자 세션 기반 REST·WebSocket 접근 제어
 
 - 프로젝트 스냅샷, 회의록 생성·수정·삭제, 업무 생성·수정·삭제
 - 네이티브 WebSocket 회의 채팅. 메시지 전송·수정·삭제 시 저장 후 같은 회의의 접속자에게 전달
@@ -31,11 +35,26 @@ npm run start:dev
 
 프로젝트 작업에 사용하는 Prisma 모델은 `Project`, `Meeting`, `Task`, `TaskHistory`, `Analysis`입니다. `User`, `OAuthIdentity`, `ProjectMember`, `Team`, `TeamMember`의 관계도 마이그레이션에 포함되어 있습니다. 프로젝트 작업에서 각 레코드의 ID와 프로젝트 연결은 컬럼으로, 화면과 교환하는 업무·회의록 세부 값은 JSONB로 저장합니다. 검증과 샘플 분석 규칙은 `frontend/workspace.js`를 로컬 모드와 공유합니다. 백엔드를 배포할 때 `frontend/`도 저장소 구조에 맞춰 함께 배치합니다.
 
-HTTP 라우트는 `projects/`, `meetings/`, `tasks/`, `analyses/` 모듈에 있습니다. `chat/` 모듈은 같은 주소의 `/ws/chat`에서 회의별 구독과 메시지 변경을 처리합니다. 변경을 저장한 뒤 이벤트를 전송하고, 재연결한 클라이언트에는 최신 회의 데이터를 전달합니다. 현재 채팅의 표시 이름은 각 사용자가 입력합니다.
+HTTP 라우트는 `projects/`, `meetings/`, `tasks/`, `analyses/` 모듈에 있습니다. `chat/` 모듈은 같은 주소의 `/ws/chat`에서 프로젝트와 회의별 구독 및 메시지 변경을 처리합니다. 변경을 저장한 뒤 이벤트를 전송하고, 재연결한 클라이언트에는 최신 회의 데이터를 전달합니다. 로그인한 프로젝트에서는 사용자 프로필의 표시 이름을 사용합니다.
 
-요청·응답 형식은 [프런트엔드 API 계약](../frontend/README.md#백엔드-연동-계약)을 참고하세요. 소셜 로그인, 프로젝트 생성 화면, 회원·팀 관리 API와 권한 검증은 후속 범위입니다.
+요청·응답 형식은 [프런트엔드 API 계약](../frontend/README.md#백엔드-연동-계약)을 참고하세요. 기존 보드 API는 `/api/v1/projects/{projectId}` 아래에서 동일한 요청·응답 형식을 사용합니다.
 
 개발 모드와 디버그 모드는 `.nest-dev/`에 컴파일합니다. 일반 빌드와 운영 실행은 `dist/`를 사용합니다.
+
+## 소셜 로그인과 메일 설정
+
+`backend/.env.example`의 설정을 `backend/.env`에 추가한 뒤 마이그레이션을 적용하고 서버를 다시 시작합니다. `APP_ORIGIN`에는 브라우저에서 실제 접속하는 주소를 지정합니다. 원격 사용자가 초대 링크를 열 수 있도록 배포 환경에서는 공개 HTTPS 주소를 사용합니다.
+
+| 서비스 | 환경 변수 및 등록 값 |
+| --- | --- |
+| Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. 웹 애플리케이션의 콜백 URI는 `{APP_ORIGIN}/api/v1/auth/google/callback` |
+| 카카오 | `KAKAO_CLIENT_ID`에는 REST API 키, `KAKAO_CLIENT_SECRET`에는 활성화한 Client Secret. 콜백 URI는 `{APP_ORIGIN}/api/v1/auth/kakao/callback`. 카카오 로그인과 필요한 프로필·이메일 동의 항목을 설정 |
+| Resend | `RESEND_API_KEY`, 인증된 도메인의 발신 주소 `MAIL_FROM` |
+| Gmail SMTP | `MAIL_PROVIDER=gmail`, 발신 Gmail 주소 `GMAIL_USER`, Google 앱 비밀번호 `GMAIL_APP_PASSWORD` |
+
+소규모 초대 테스트에서 Gmail을 쓰려면 발신 Google 계정의 2단계 인증을 켜고 앱 비밀번호를 발급해 `.env`에 넣습니다. Gmail 주소가 발신자가 됩니다. 배포 환경에서도 서버에 같은 환경 변수를 설정하고 Gmail SMTP 연결이 허용되는지 확인합니다. `MAIL_PROVIDER`를 생략하면 Resend를 사용합니다. [Google 앱 비밀번호 안내](https://support.google.com/mail/answer/185833)
+
+로그인 후 계정 영역에서 다른 로그인 제공자를 같은 사용자에 연결할 수 있습니다. 제공자가 인증된 이메일을 반환하지 않으면 이메일 인증 메일을 보내 확인합니다. 워크스페이스 소유자·관리자는 프로젝트를 만들고 멤버를 초대할 수 있습니다. 프로젝트 소유자는 팀원에게 PM 역할을 부여할 수 있고 PM은 회의록·메시지 관리와 개인 프로젝트 초대를 할 수 있습니다. 기존 공개 데모는 `/projects/quantum-engine-v3`에서 열 수 있습니다.
 
 ## 서버 LLM 연동 지점
 

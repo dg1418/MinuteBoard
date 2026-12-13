@@ -1,9 +1,9 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
-  OnModuleDestroy,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import {
@@ -14,11 +14,14 @@ import type {
   AnalysisResponse,
   ModelAnalysisInput,
 } from '../analyses/analysis.contract';
-import { Prisma, PrismaClient } from '@prisma/client';
+// Load the generated Node entry directly for Node 22.17 on Windows.
+import { Prisma } from '.prisma/client/index.js';
 import { EventEmitter } from 'node:events';
 import type { ChatCommand, ChatMessage } from '../chat/chat-message';
 import { isDeepStrictEqual } from 'node:util';
 import { AnalysisData, Snapshot, workspace } from './workspace';
+import { projectAccess } from '../common/project-access';
+import { Accounts } from '../accounts';
 
 type StoredFields = { position: number; data: Prisma.InputJsonObject };
 type RecordTable = {
@@ -35,13 +38,24 @@ type RecordData = Snapshot['tasks'][number];
 type Row = { data: Prisma.JsonValue };
 
 @Injectable()
-export class ProjectsService implements OnModuleDestroy {
-  private readonly db = new PrismaClient();
-  readonly meetingChanges = new EventEmitter();
-  private readonly projectId = workspace.PROJECT;
+export class ProjectsService {
+  constructor(private readonly accounts: Accounts) {}
 
-  onModuleDestroy() {
-    return this.db.$disconnect();
+  private readonly transactions = new Map<string, Promise<unknown>>();
+  private get db() {
+    return this.accounts.db;
+  }
+  readonly meetingChanges = new EventEmitter();
+  private get projectId() {
+    return projectAccess.getStore()?.projectId ?? workspace.PROJECT;
+  }
+
+  private assertAuthor(authorId?: unknown) {
+    const access = projectAccess.getStore();
+    if (access?.user && !access.manager && access.user.id !== authorId)
+      throw new ForbiddenException(
+        '작성자 또는 프로젝트 관리자만 변경할 수 있습니다.',
+      );
   }
 
   private async storeRows(
@@ -80,18 +94,69 @@ export class ProjectsService implements OnModuleDestroy {
     tx: Prisma.TransactionClient,
     before: Snapshot,
     after: Snapshot,
+    assignment?: { taskId: string; userId: string },
   ) {
+    if (
+      this.projectId !== workspace.PROJECT &&
+      !isDeepStrictEqual(before.tasks, after.tasks)
+    ) {
+      const members = await tx.projectMember.findMany({
+        where: { projectId: this.projectId },
+        select: { user: { select: { id: true, displayName: true } } },
+      });
+      for (const task of after.tasks) {
+        const previous = before.tasks.find(({ id }) => id === task.id);
+        const preferred =
+          assignment?.taskId === task.id
+            ? assignment.userId
+            : previous?.assignee === task.assignee
+              ? previous?.assigneeId
+              : undefined;
+        const matches = members.filter(({ user }) =>
+          preferred !== undefined
+            ? user.id === preferred
+            : user.displayName === task.assignee,
+        );
+        const assigned = matches.length === 1 ? matches[0].user.id : null;
+        if (assigned) task.assigneeId = assigned;
+        else delete task.assigneeId;
+      }
+    }
     await this.storeRows(tx.meeting, before.meetings, after.meetings);
     await this.storeRows(tx.task, before.tasks, after.tasks);
     await this.storeRows(tx.taskHistory, before.history, after.history);
   }
 
   private async transaction<T>(
-    operation: (tx: Prisma.TransactionClient, store: Snapshot) => Promise<T>,
+    operation: (
+      tx: Prisma.TransactionClient,
+      store: Snapshot,
+    ) => T | Promise<T>,
+  ) {
+    const projectId = this.projectId;
+    const previous = this.transactions.get(projectId);
+    // Queue local requests before they take a DB connection and wait on the same lock.
+    const current = (
+      previous?.catch(() => undefined) ?? Promise.resolve()
+    ).then(() => this.runTransaction(operation));
+    this.transactions.set(projectId, current);
+    try {
+      return await current;
+    } finally {
+      if (this.transactions.get(projectId) === current)
+        this.transactions.delete(projectId);
+    }
+  }
+
+  private async runTransaction<T>(
+    operation: (
+      tx: Prisma.TransactionClient,
+      store: Snapshot,
+    ) => T | Promise<T>,
   ) {
     try {
       return await this.db.$transaction(async (tx) => {
-        // Serialize operations on this demo project across requests and server instances.
+        // Serialize changes to the same project across server instances.
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${this.projectId}))`;
         const project = await tx.project.findUnique({
           where: { id: this.projectId },
@@ -110,6 +175,8 @@ export class ProjectsService implements OnModuleDestroy {
             history: records(project.history),
           });
         }
+        if (this.projectId !== workspace.PROJECT)
+          throw new NotFoundException('프로젝트를 찾을 수 없습니다.');
         await tx.project.create({ data: { id: this.projectId } });
         return operation(tx, { meetings: [], tasks: [], history: [] });
       });
@@ -143,24 +210,43 @@ export class ProjectsService implements OnModuleDestroy {
   }
 
   snapshot() {
-    return this.transaction(async (_tx, snapshot) => snapshot);
+    return this.transaction((_tx, snapshot) => snapshot);
   }
 
   async saveMeeting(id: string | null, body: unknown, version?: string) {
     const result = await this.transaction(async (tx, before) => {
-      const result = await this.adapter(before).saveMeeting(id, body, version);
+      const user = projectAccess.getStore()?.user;
+      const previous = id ? this.findMeeting(before, id) : null;
+      if (previous) this.assertAuthor(previous.authorId);
+      const values = user
+        ? {
+            ...(body as object),
+            messages: previous?.messages ?? [],
+            text: previous?.text ?? '',
+          }
+        : body;
+      const result = await this.adapter(before).saveMeeting(
+        id,
+        values,
+        version,
+      );
+      if (user) {
+        const meeting = this.findMeeting(result.snapshot, result.meetingId);
+        meeting.authorId = previous?.authorId ?? user.id;
+      }
       await this.persist(tx, before, result.snapshot);
       return result;
     });
     const meeting = result.snapshot.meetings.find(
       (row) => row.id === result.meetingId,
     );
-    if (meeting) this.meetingChanges.emit('updated', meeting);
+    if (meeting) this.meetingChanges.emit('updated', this.projectId, meeting);
     return result;
   }
 
   async deleteMeeting(id: string, version: string) {
     const result = await this.transaction(async (tx, before) => {
+      this.assertAuthor(this.findMeeting(before, id).authorId);
       const result = await this.adapter(before).deleteMeeting(id, version);
       await this.persist(tx, before, result);
       await tx.analysis.deleteMany({
@@ -168,7 +254,7 @@ export class ProjectsService implements OnModuleDestroy {
       });
       return result;
     });
-    this.meetingChanges.emit('deleted', id);
+    this.meetingChanges.emit('deleted', this.projectId, id);
     return result;
   }
 
@@ -177,6 +263,7 @@ export class ProjectsService implements OnModuleDestroy {
     if (!meeting) throw new NotFoundException('회의록을 찾을 수 없습니다.');
     return meeting as RecordData & {
       title: string;
+      authorId?: string;
       date: string;
       text: string;
       updatedAt: string;
@@ -189,6 +276,7 @@ export class ProjectsService implements OnModuleDestroy {
   }
 
   async changeMessage(id: string, command: ChatCommand) {
+    const user = projectAccess.getStore()?.user;
     const meeting = await this.transaction(async (tx, before) => {
       const meeting = this.findMeeting(before, id);
       const messages = [
@@ -209,7 +297,9 @@ export class ProjectsService implements OnModuleDestroy {
         if (index >= 0) {
           const existing = messages[index];
           if (
-            existing.author === command.author &&
+            (user
+              ? existing.authorId === user.id
+              : existing.author === command.author) &&
             existing.text === command.text
           )
             return meeting;
@@ -217,7 +307,8 @@ export class ProjectsService implements OnModuleDestroy {
         }
         messages.push({
           id: command.id,
-          author: command.author,
+          author: user?.displayName.slice(0, 40) ?? command.author,
+          ...(user ? { authorId: user.id } : {}),
           text: command.text,
           createdAt: new Date().toISOString(),
         });
@@ -227,6 +318,7 @@ export class ProjectsService implements OnModuleDestroy {
             '메시지가 먼저 변경되었습니다. 최신 대화를 확인해 주세요.',
           );
         }
+        this.assertAuthor(messages[index].authorId);
         if (command.action === 'delete') messages.splice(index, 1);
         else messages[index] = { ...messages[index], text: command.text };
       }
@@ -235,17 +327,53 @@ export class ProjectsService implements OnModuleDestroy {
         { ...meeting, messages },
         meeting.updatedAt,
       );
+      this.findMeeting(snapshot, id).authorId = meeting.authorId;
       await this.storeRows(tx.meeting, before.meetings, snapshot.meetings);
       return this.findMeeting(snapshot, id);
     });
-    this.meetingChanges.emit('updated', meeting);
+    this.meetingChanges.emit('updated', this.projectId, meeting);
     return meeting;
   }
 
   saveTask(id: string | null, body: unknown, version?: string) {
     return this.transaction(async (tx, before) => {
-      const result = await this.adapter(before).saveTask(id, body, version);
-      await this.persist(tx, before, result);
+      const values = body as { assigneeId?: unknown } | null;
+      const explicit =
+        this.projectId !== workspace.PROJECT &&
+        values?.assigneeId !== undefined;
+      const userId = explicit ? values.assigneeId : undefined;
+      if (explicit && typeof userId !== 'string')
+        throw new BadRequestException('담당자를 확인하세요.');
+      const member =
+        typeof userId === 'string' && userId
+          ? await tx.projectMember.findUnique({
+              where: {
+                projectId_userId: { projectId: this.projectId, userId },
+              },
+              include: { user: true },
+            })
+          : null;
+      if (userId && !member)
+        throw new BadRequestException('프로젝트 멤버를 담당자로 선택하세요.');
+      const input = explicit
+        ? {
+            ...(body as object),
+            assignee: member?.user.displayName.slice(0, 60) ?? '',
+            assigneeId: userId,
+          }
+        : body;
+      const result = await this.adapter(before).saveTask(id, input, version);
+      const taskId =
+        id ??
+        result.tasks.find(
+          (task) => !before.tasks.some((old) => old.id === task.id),
+        )?.id;
+      await this.persist(
+        tx,
+        before,
+        result,
+        taskId && typeof userId === 'string' ? { taskId, userId } : undefined,
+      );
       return result;
     });
   }

@@ -1,4 +1,5 @@
 export type ChatMessage = {
+  authorId?: string;
   id: string;
   author: string;
   text: string;

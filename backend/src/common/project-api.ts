@@ -1,7 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
-import { workspace } from '../projects/workspace';
 
-export const PROJECT_ROUTE = 'api/v1/projects/' + workspace.PROJECT;
+export const PROJECT_ROUTE = 'api/v1/projects/:projectId';
 
 export function versionOf(body: unknown) {
   const version = (body as { version?: unknown } | null)?.version;

@@ -8,15 +8,24 @@ datasource db {
 }
 
 model Project {
-  id        String          @id
-  title     String?
-  createdAt DateTime        @default(now())
-  members   ProjectMember[]
-  teams     Team[]
-  meetings  Meeting[]
-  tasks     Task[]
-  history   TaskHistory[]
-  analyses  Analysis[]
+  invitations Invitation[]
+  id          String          @id
+  title       String?
+  description String?
+  ownerUserId String?
+  workspaceId String?
+  ownerUser   User?           @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
+  workspace   Workspace?      @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  createdAt   DateTime        @default(now())
+  members     ProjectMember[]
+  teams       Team[]
+  meetings    Meeting[]
+  tasks       Task[]
+  history     TaskHistory[]
+  analyses    Analysis[]
+
+  @@index([ownerUserId])
+  @@index([workspaceId])
 }
 
 model Meeting {
@@ -68,12 +77,83 @@ enum ProjectRole {
 }
 
 model User {
-  id          String          @id @default(uuid())
-  displayName String
-  avatarUrl   String?
-  createdAt   DateTime        @default(now())
-  identities  OAuthIdentity[]
-  projects    ProjectMember[]
+  invitations   Invitation[]
+  email         String?           @unique
+  sessions      Session[]
+  id            String            @id @default(uuid())
+  displayName   String
+  avatarUrl     String?
+  createdAt     DateTime          @default(now())
+  identities    OAuthIdentity[]
+  projects      ProjectMember[]
+  ownedProjects Project[]
+  workspaces    WorkspaceMember[]
+}
+
+model Session {
+  tokenHash String   @id
+  userId    String
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model EmailVerification {
+  userId    String   @id
+  email     String
+  tokenHash String   @unique
+  expiresAt DateTime
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
+model Invitation {
+  id          String           @id @default(uuid())
+  email       String
+  projectId   String?
+  workspaceId String?
+  senderId    String
+  status      InvitationStatus @default(PENDING)
+  createdAt   DateTime         @default(now())
+  expiresAt   DateTime
+  readAt      DateTime?
+  project     Project?         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  workspace   Workspace?       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  sender      User             @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([email, status])
+}
+
+enum WorkspaceRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+model Workspace {
+  invitations Invitation[]
+  id          String            @id @default(uuid())
+  name        String
+  createdAt   DateTime          @default(now())
+  members     WorkspaceMember[]
+  projects    Project[]
+}
+
+model WorkspaceMember {
+  workspaceId String
+  userId      String
+  role        WorkspaceRole @default(MEMBER)
+  joinedAt    DateTime      @default(now())
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, userId])
+  @@index([userId])
 }
 
 model OAuthIdentity {
