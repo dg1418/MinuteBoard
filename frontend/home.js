@@ -5,6 +5,8 @@ const params = new URLSearchParams(location.search);
 const api = '/api/v1';
 let home;
 let peopleTarget;
+const projectAddresses = new Set();
+const peopleAddresses = new Set();
 
 function node(tag, text, className) {
   const element = document.createElement(tag);
@@ -70,12 +72,71 @@ function populate(id, rows, render, empty) {
 function canManage(role) { return role === 'OWNER' || role === 'ADMIN'; }
 function projectPath(id) { return '/projects/' + encodeURIComponent(id); }
 
+function workspaceIcon(icon) {
+  const item = node('span', icon, 'workspace-icon material-symbols-outlined');
+  item.setAttribute('aria-hidden', 'true');
+  return item;
+}
+
+function addressList(value) {
+  return String(value ?? '').split(',').map(email => email.trim().toLowerCase()).filter(Boolean);
+}
+
+function paintAddresses(id, addresses) {
+  $(id).replaceChildren(...[...addresses].map(email => {
+    const item = node('div', null, 'invite-address');
+    const remove = button('×', () => { addresses.delete(email); paintAddresses(id, addresses); });
+    remove.setAttribute('aria-label', email + ' 제거');
+    item.append(workspaceIcon('mail'), node('span', email), remove);
+    return item;
+  }));
+}
+
+function addAddresses(input, id, addresses) {
+  if (!input.value.trim() || !input.reportValidity()) return;
+  for (const email of addressList(input.value)) addresses.add(email);
+  input.value = '';
+  paintAddresses(id, addresses);
+  input.focus();
+}
+
+function projectRow({ project, role }) {
+  const row = node('article', null, 'entry workspace-project');
+  const group = node('div', null, 'workspace-project-label');
+  const labels = node('div');
+  labels.append(link(project.title || '프로젝트', projectPath(project.id)),
+    node('p', project.description || (project.workspaceId ? '워크스페이스 프로젝트' : '개인 프로젝트'), 'muted'));
+  group.append(workspaceIcon('folder'), labels);
+  const controls = node('div', null, 'inline');
+  if (canManage(role)) controls.append(button(project.workspaceId ? '팀원 추가' : '초대', () =>
+    openPeople({ projectId: project.id, title: project.title, search: !!project.workspaceId, role })));
+  controls.append(link('열기 ↗', projectPath(project.id)));
+  row.append(group, controls);
+  return row;
+}
+
+async function inviteMany(value, target, delivery = 'send') {
+  const addresses = [...new Set(addressList(value))];
+  const results = [];
+  for (const email of addresses) {
+    try { results.push({ email, ...await request('/invitations', { ...target, email, delivery }) }); }
+    catch (error) { results.push({ email, error: error.message }); }
+  }
+  return results;
+}
+
 function openPeople(target) {
   peopleTarget = target;
   $('people-title').textContent = target.title + ' · 팀원';
-  $('people-label').textContent = target.search ? '워크스페이스 멤버 이름 또는 이메일' : '초대할 이메일';
+  $('people-label').textContent = target.search ? '워크스페이스 멤버 이름 또는 이메일' : '초대할 이메일 · 쉼표로 구분';
   $('people-action').textContent = target.search ? '검색' : '초대 보내기';
   $('people-form').elements.query.type = target.search ? 'search' : 'email';
+  $('people-form').elements.query.multiple = !target.search;
+  $('people-form').elements.query.required = target.search;
+  $('invite-links').hidden = target.search;
+  $('add-people-address').hidden = target.search;
+  peopleAddresses.clear();
+  paintAddresses('people-addresses', peopleAddresses);
   $('people-form').reset();
   $('people-status').textContent = '';
   $('people-results').replaceChildren();
@@ -103,6 +164,7 @@ async function renderRoles(target) {
 
 function render() {
   const { user } = home;
+  document.body.classList.toggle('signed-in-workspace', !!user);
   $('landing').hidden = !!user;
   $('dashboard').hidden = !user;
   $('actions').hidden = !user;
@@ -117,6 +179,13 @@ function render() {
   }
   $('greeting').textContent = user.displayName + '님의 프로젝트와 할 일';
   $('account-email').textContent = user.email || '초대를 보내거나 수락하려면 이메일을 인증하세요.';
+  $('profile-name').textContent = user.displayName;
+  const avatar = $('profile-avatar');
+  avatar.hidden = !/^https?:\/\//i.test(user.avatarUrl ?? '');
+  $('profile-initial').textContent = [...user.displayName][0] ?? 'M';
+  $('profile-initial').hidden = !avatar.hidden;
+  if (avatar.hidden) avatar.removeAttribute('src');
+  else avatar.src = user.avatarUrl;
   $('email-form').hidden = !!user.email;
   $('verify-email').hidden = !params.has('verify');
   const linkedInvite = home.invitations.find(item => item.id === params.get('invite'));
@@ -124,31 +193,42 @@ function render() {
   const owner = $('project-form').elements.workspaceId;
   owner.replaceChildren(new Option('개인 계정', ''), ...home.workspaces
     .filter(item => canManage(item.role)).map(item => new Option(item.workspace.name, item.workspaceId)));
-  populate('projects', home.projects, ({ project, role }) => {
-    const row = node('article', null, 'entry');
-    const group = node('div');
-    group.append(link(project.title || '프로젝트', projectPath(project.id)),
-      node('p', project.description || (project.workspaceId ? '워크스페이스 프로젝트' : '개인 프로젝트'), 'muted'));
-    row.append(group);
-    if (canManage(role)) row.append(button(project.workspaceId ? '팀원 추가' : '초대', () =>
-      openPeople({ projectId: project.id, title: project.title, search: !!project.workspaceId, role })));
-    return row;
-  }, '아직 참여 중인 프로젝트가 없습니다.');
+  const visibleWorkspaces = new Set(home.workspaces.map(item => item.workspaceId));
+  const personal = home.projects.filter(({ project }) => !visibleWorkspaces.has(project.workspaceId));
+  $('personal-count').textContent = personal.length;
+  populate('projects', personal, projectRow, '아직 참여 중인 개인 프로젝트가 없습니다.');
   populate('workspaces', home.workspaces, ({ workspace, role }) => {
-    const row = node('article', null, 'entry');
-    row.append(node('strong', workspace.name));
+    const row = node('article', null, 'workspace-tree');
+    const header = node('header', null, 'workspace-tree-head row');
+    const heading = node('div', null, 'workspace-project-label');
+    const labels = node('div');
+    labels.append(node('small', '팀 협업 워크스페이스'), node('h3', workspace.name));
+    if (workspace.description) labels.append(node('small', workspace.description));
+    heading.append(workspaceIcon('domain'), labels);
+    header.append(heading);
     if (canManage(role)) {
       const controls = node('div', null, 'inline');
       controls.append(button('프로젝트 생성', () => showProject(workspace.id)),
         button('초대 및 멤버 관리', () => openPeople({ workspaceId: workspace.id, title: workspace.name, role })));
-      row.append(controls);
+      header.append(controls);
     }
+    const children = node('div', null, 'workspace-tree-children');
+    const projects = home.projects.filter(({ project }) => project.workspaceId === workspace.id);
+    children.append(...(projects.length ? projects.map(projectRow) : [node('p', '참여 중인 프로젝트가 없습니다.', 'muted')]));
+    row.append(header, children);
     return row;
   }, '워크스페이스를 만들거나 초대를 받아 참여할 수 있습니다.');
   const pending = home.tasks.filter(({ data }) => data.status !== 'done');
+  $('task-count').textContent = pending.length;
   populate('tasks', pending, ({ projectId, data }) => {
     const row = node('article', null, 'entry');
-    row.append(link(data.title || '업무', projectPath(projectId) + '#board'), node('span', data.dueDate || '', 'muted'));
+    const label = node('div', null, 'workspace-project-label');
+    const matchingProject = home.projects.find(({ project }) => project.id === projectId);
+    const detail = node('div');
+    detail.append(link(data.title || '업무', projectPath(projectId) + '#board'),
+      node('p', matchingProject?.project.title ?? '', 'muted'));
+    label.append(workspaceIcon('task_alt'), detail);
+    row.append(label, node('span', data.dueDate || '', 'muted'));
     return row;
   }, '현재 배정된 미완료 업무가 없습니다.');
   renderNotifications(home.invitations);
@@ -176,7 +256,10 @@ async function refresh() {
 function showProject(workspaceId = '') {
   $('project-form').reset();
   $('project-form').elements.workspaceId.value = workspaceId;
+  projectAddresses.clear();
+  paintAddresses('project-addresses', projectAddresses);
   $('project-email-label').hidden = !!workspaceId;
+  $('project-links').hidden = !!workspaceId;
   $('project-form').querySelector('.error').textContent = '';
   $('project-dialog').showModal();
 }
@@ -184,6 +267,27 @@ function showProject(workspaceId = '') {
 document.querySelectorAll('[data-close]').forEach(control =>
   control.addEventListener('click', () => control.closest('dialog').close()));
 $('show-project').addEventListener('click', () => showProject());
+$('new-personal-project').addEventListener('click', () => showProject());
+$('add-project-address').addEventListener('click', () => addAddresses($('project-email'), 'project-addresses', projectAddresses));
+$('add-people-address').addEventListener('click', () => addAddresses($('people-query'), 'people-addresses', peopleAddresses));
+$('profile-avatar').addEventListener('error', event => {
+  event.currentTarget.hidden = true;
+  $('profile-initial').hidden = false;
+});
+$('show-profile').addEventListener('click', () => {
+  const form = $('profile-form');
+  form.elements.displayName.value = home.user.displayName;
+  form.elements.avatarUrl.value = home.user.avatarUrl ?? '';
+  form.querySelector('.error').textContent = '';
+  $('profile-dialog').showModal();
+});
+$('profile-form').addEventListener('submit', action(async event => {
+  const profile = await request('/profile', Object.fromEntries(new FormData(event.currentTarget)));
+  home.user = { ...home.user, ...profile };
+  render();
+  $('profile-dialog').close();
+  notice('프로필을 저장했습니다.');
+}, text => { $('profile-form').querySelector('.error').textContent = text; }));
 $('show-workspace').addEventListener('click', () => {
   $('workspace-form').reset();
   $('workspace-form').querySelector('.error').textContent = '';
@@ -191,6 +295,7 @@ $('show-workspace').addEventListener('click', () => {
 });
 $('project-form').elements.workspaceId.addEventListener('change', event => {
   $('project-email-label').hidden = !!event.target.value;
+  $('project-links').hidden = !!event.target.value;
 });
 $('show-notifications').addEventListener('click', () => {
   const panel = $('notifications');
@@ -222,13 +327,26 @@ $('workspace-form').addEventListener('submit', action(async event => {
   notice('워크스페이스를 만들었습니다.');
 }, text => { $('workspace-form').querySelector('.error').textContent = text; }));
 $('project-form').addEventListener('submit', action(async event => {
-  const { email, ...data } = Object.fromEntries(new FormData(event.currentTarget));
+  const { email: typed, ...data } = Object.fromEntries(new FormData(event.currentTarget));
+  const email = [...projectAddresses, ...addressList(typed)].join(',');
+  const links = event.submitter?.value === 'link' && !data.workspaceId;
+  if (links && !email.trim()) throw new Error('링크를 만들 팀원의 이메일을 입력하세요.');
   const project = await request('/projects', data);
   $('project-dialog').close();
   await refresh();
+  if (links) {
+    openPeople({ projectId: project.id, title: project.title, role: 'OWNER' });
+    const form = $('people-form');
+    form.elements.query.value = email;
+    form.requestSubmit($('invite-links'));
+    return;
+  }
   if (email && !data.workspaceId) {
-    try { await request('/invitations', { projectId: project.id, email }); }
-    catch (error) { notice('프로젝트를 만들었습니다. 초대는 다시 보낼 수 있습니다. ' + error.message); return; }
+    const failed = (await inviteMany(email, { projectId: project.id })).filter(result => result.error);
+    if (failed.length) {
+      notice('프로젝트를 만들었습니다. 초대 실패 · ' + failed.map(item => item.email + ' (' + item.error + ')').join(', '));
+      return;
+    }
   }
   $('navigation-loading').hidden = false;
   location.assign(projectPath(project.id));
@@ -237,9 +355,35 @@ $('people-form').addEventListener('submit', action(async event => {
   const query = new FormData(event.currentTarget).get('query');
   const { search, projectId, workspaceId } = peopleTarget;
   if (!search) {
-    await request('/invitations', { projectId, workspaceId, email: query });
-    $('people-dialog').close();
-    notice('초대를 보냈습니다.');
+    const delivery = event.submitter?.value === 'link' ? 'link' : 'send';
+    const combined = [...peopleAddresses, ...addressList(query)];
+    if (!combined.length) throw new Error('초대할 이메일을 입력하세요.');
+    const results = await inviteMany(combined.join(','), { projectId, workspaceId }, delivery);
+    populate('people-results', results, result => {
+      const row = node('article', null, 'entry');
+      const detail = node('div');
+      detail.append(node('strong', result.email));
+      if (result.link) {
+        const input = node('input');
+        input.readOnly = true;
+        input.value = result.link;
+        input.setAttribute('aria-label', result.email + ' 초대 링크');
+        detail.append(input);
+        row.append(detail, button('복사', async () => {
+          try {
+            await navigator.clipboard.writeText(result.link);
+            $('people-status').textContent = '초대 링크를 복사했습니다.';
+          } catch {
+            input.select();
+            $('people-status').textContent = '선택한 주소를 복사하세요.';
+          }
+        }));
+      } else {
+        detail.append(node('p', result.error || '초대를 보냈습니다.'));
+        row.append(detail);
+      }
+      return row;
+    }, '초대할 이메일을 입력하세요.');
     return;
   }
   const people = await request(projectPath(projectId) + '/people?q=' + encodeURIComponent(query));

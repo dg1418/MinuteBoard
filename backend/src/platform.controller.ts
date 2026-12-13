@@ -328,17 +328,50 @@ export class PlatformController {
     };
   }
 
+  @Post('profile')
+  async profile(
+    @Headers('cookie') cookie: string,
+    @Headers('origin') source: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    sameOrigin(source);
+    const user = await this.accounts.requireUser(cookie);
+    const displayName = field(body?.displayName, 40);
+    const avatarUrl = field(body?.avatarUrl, 2048, false) || null;
+    if (avatarUrl) {
+      try {
+        const url = new URL(avatarUrl);
+        if (
+          !['http:', 'https:'].includes(url.protocol) ||
+          url.username ||
+          url.password
+        )
+          throw new Error();
+      } catch {
+        throw new BadRequestException(
+          'HTTP 또는 HTTPS 이미지 주소를 입력하세요.',
+        );
+      }
+    }
+    return this.db.user.update({
+      where: { id: user.id },
+      data: { displayName, avatarUrl },
+      select: { id: true, displayName: true, avatarUrl: true },
+    });
+  }
+
   @Post('workspaces')
   async createWorkspace(
     @Headers('cookie') cookie: string,
     @Headers('origin') source: string,
-    @Body('name') value: unknown,
+    @Body() body: Record<string, unknown>,
   ) {
     sameOrigin(source);
     const user = await this.accounts.requireUser(cookie);
     return this.db.workspace.create({
       data: {
-        name: field(value, 100),
+        name: field(body?.name, 100),
+        description: field(body?.description, 1500, false) || null,
         members: { create: { userId: user.id, role: 'OWNER' } },
       },
     });
@@ -527,6 +560,9 @@ export class PlatformController {
     if (!user.email)
       throw new ForbiddenException('이메일을 인증한 뒤 초대할 수 있습니다.');
     const email = emailOf(body?.email);
+    const delivery = body?.delivery ?? 'send';
+    if (delivery !== 'send' && delivery !== 'link')
+      throw new BadRequestException('초대 전송 방식을 선택하세요.');
     if (email === user.email)
       throw new BadRequestException('자신을 초대할 수 없습니다.');
     const projectId = field(body?.projectId, 80, false) || null;
@@ -593,11 +629,13 @@ export class PlatformController {
         }));
       return { invitation, recipient };
     });
+    const link = origin() + '/?invite=' + invitation.id;
+    if (delivery === 'link') return { link };
     if (!recipient) {
       const content = invitationEmail(
         title,
         user.displayName,
-        origin() + '/?invite=' + invitation.id,
+        link,
         Boolean(workspaceId),
       );
       await mail(

@@ -139,6 +139,7 @@ model Workspace {
   invitations Invitation[]
   id          String            @id @default(uuid())
   name        String
+  description String?
   createdAt   DateTime          @default(now())
   members     WorkspaceMember[]
   projects    Project[]

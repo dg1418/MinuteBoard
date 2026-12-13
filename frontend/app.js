@@ -6,7 +6,7 @@
   const projectId = location.pathname.match(/^\/projects\/([^/]+)$/)?.[1];
   const adapter = apiBase ? WorkspaceAPI.makeHttp(apiBase, undefined, projectId) : MinuteBoard.makeLocal();
   if (ProjectIdentity.title) {
-    $('.project').lastChild.textContent = ' ' + ProjectIdentity.title;
+    $('#project-name').textContent = ProjectIdentity.title;
     document.title = 'MinuteBoard · ' + ProjectIdentity.title;
   }
   if (apiBase) {
@@ -15,6 +15,14 @@
     brand.title = '내 작업공간';
   }
   const main = $('#main');
+  main.addEventListener('input', event => {
+    if (event.target.id !== 'history-search') return;
+    const query = event.target.value.trim().toLowerCase().replace(/^#/, '');
+    const entries = [...main.querySelectorAll('[data-history-item]')];
+    for (const entry of entries)
+      entry.hidden = !entry.dataset.search.toLowerCase().includes(query);
+    $('#history-no-results').hidden = !entries.length || entries.some(entry => !entry.hidden);
+  });
   const dialog = $('#dialog');
   const state = { snapshot: null, analysis: null, busy: false, engine: apiBase ? 'http' : 'sample' };
   let toastTimer;
@@ -91,6 +99,7 @@
 
   function render() {
     const { view, meeting } = route();
+    main.dataset.view = view;
     document.querySelectorAll('[data-nav]').forEach(link => {
       const active = link.dataset.nav === view;
       link.classList.toggle('selected', active);
@@ -119,15 +128,18 @@
 
   const engineToggle = $('#chrome-engine');
   function updateEngineLabel() {
-    $('#engine-label').textContent = state.engine === 'chrome' ? 'Chrome AI' :
-      adapter.mode === 'http' ? 'API 연결' : adapter.persistent ? '로컬 프로토타입' : '임시 저장';
+    $('#engine-label').textContent = adapter.mode === 'http' ?
+      (state.analysis?.engine === 'sample' ? '샘플 분석 (서버)' :
+        state.analysis?.engine === 'gemini' ? '제미나이 API (Gemini API)' : '서버 AI 분석') :
+      adapter.persistent ? '로컬 샘플 분석' : '로컬 샘플 분석 · 임시 저장';
+    engineToggle.value = state.engine === 'chrome' ? 'chrome' : 'default';
   }
   engineToggle.addEventListener('change', () => {
     if (state.busy) {
-      engineToggle.checked = state.engine === 'chrome';
+      updateEngineLabel();
       return;
     }
-    state.engine = engineToggle.checked ? 'chrome' : adapter.mode === 'http' ? 'http' : 'sample';
+    state.engine = engineToggle.value === 'chrome' ? 'chrome' : adapter.mode === 'http' ? 'http' : 'sample';
     updateEngineLabel();
     if (state.snapshot && route().view === 'meetings') render();
   });

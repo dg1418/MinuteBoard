@@ -39,7 +39,7 @@ export class AppController {
             select: {
               title: true,
               members: {
-                select: { user: { select: { id: true, displayName: true } } },
+                select: { user: { select: { id: true, displayName: true, avatarUrl: true } } },
               },
             },
           })

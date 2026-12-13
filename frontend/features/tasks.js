@@ -82,9 +82,10 @@ const TaskFeature = (() => {
 
     function openTask(task, status = 'todo') {
       editingTaskId = task?.id ?? '';
-      showDialog(dialog, '<form id="task-form"><header class="dialog-head"><div><h2 id="dialog-title" tabindex="-1">' + (task ? '업무 상세' : '새 업무') +
+      showDialog(dialog, '<form id="task-form"><header class="dialog-head"><div class="task-dialog-title"><span class="hero-icon compact" aria-hidden="true">' + icon('plus') +
+        '</span><div><h2 id="dialog-title" tabindex="-1">' + (task ? '업무 상세' : '새 업무') +
         '</h2>' + (task ? '<p><code>#' + esc(task.id) + '</code> · 마지막 수정 ' + formatTime(task.updatedAt) + '</p>' : '') +
-        '</div>' + closeButton() + '</header><div class="dialog-body"><p class="error dialog-error" role="alert" hidden></p>' +
+        '</div></div>' + closeButton() + '</header><div class="dialog-body"><p class="error dialog-error" role="alert" hidden></p>' +
         taskFields(task ?? { ...taskDefaults, status }) + '</div><footer class="dialog-footer">' +
         (task ? button('삭제', 'confirm-delete', 'danger', '', task.id) : '') + '<div class="footer-actions">' + button('취소', 'close') +
         '<button class="button primary" type="submit">저장</button></div></footer></form>');

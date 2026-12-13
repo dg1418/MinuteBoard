@@ -22,7 +22,7 @@ function bindReviewFeature({ state, adapter, main, dialog, route, perform, accep
       '</header><div class="dialog-body"><p class="error dialog-error" role="alert" hidden></p><div class="proposal-heading"><strong>제안된 변경안 ' +
       badge(result.proposals.length + '건') + '</strong>' + button('전체 해제', 'select-all', 'text-button') + '</div>' + cards +
       '</div><footer class="dialog-footer"><span id="selected-count"></span><div class="footer-actions">' +
-      button('전체 거부', 'reject', 'secondary') + '<button class="button primary" id="apply" type="submit">' + icon('sparkle') +
+      button('전체 거부', 'reject', 'secondary') + button('취소', 'close', 'secondary') + '<button class="button primary" id="apply" type="submit">' + icon('sparkle') +
       '선택 항목 적용</button></div></footer></form>');
     updateSelection();
   }

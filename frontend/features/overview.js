@@ -12,19 +12,25 @@ const OverviewFeature = (() => {
   ];
   const statusRank = { review: 0, doing: 1, todo: 2 };
   const isMine = task => signedIn ? task.assigneeId === signedIn.id : task.assignee === currentUser.name;
-  const avatar = name => '<span class="avatar member-avatar" aria-hidden="true">' + esc([...name][0]) + '</span>';
+  const avatar = (name, url) => '<span class="avatar member-avatar" aria-hidden="true">' +
+    (/^https?:\/\//i.test(url ?? '') ? '<img src="' + esc(url) + '" alt="" referrerpolicy="no-referrer">' : esc([...name][0])) + '</span>';
 
   function renderProfile() {
-    return avatar(currentUser.name) + '<div><strong>' + esc(currentUser.name) + '</strong><small>' +
+    return avatar(currentUser.name, signedIn?.avatarUrl) + '<div><strong>' + esc(currentUser.name) + '</strong><small>' +
       (signedIn ? 'MinuteBoard' : '샘플 프로필') + '</small></div>';
   }
 
   function renderMembers() {
-    if (signedIn) return '<summary aria-label="프로젝트 멤버">' + avatar(currentUser.name) + icon('chevron') +
+    const members = ProjectIdentity.members ?? [];
+    const stack = signedIn
+      ? (members.length ? members.slice(0, 3).map(member => avatar(member.displayName, member.avatarUrl)).join('') : avatar(currentUser.name, signedIn.avatarUrl))
+      : teams.map(team => avatar(team.name)).join('');
+    const summary = '<summary aria-label="프로젝트 멤버"><span class="topbar-avatar-stack">' + stack + '</span></summary>';
+    if (signedIn) return summary +
       '</summary><div class="member-menu panel"><h2>프로젝트 멤버</h2><ul>' + (ProjectIdentity.members ?? [])
-        .map(member => '<li>' + avatar(member.displayName) + ' ' + esc(member.displayName) +
+        .map(member => '<li>' + avatar(member.displayName, member.avatarUrl) + ' ' + esc(member.displayName) +
           (member.id === signedIn.id ? ' <small>나</small>' : '') + '</li>').join('') + '</ul></div>';
-    return '<summary aria-label="프로젝트 멤버">' + avatar(currentUser.name) + icon('chevron') + '</summary>' +
+    return summary +
       '<div class="member-menu panel"><h2>프로젝트 멤버</h2><p class="muted">샘플 팀</p>' + teams.map(team =>
         '<details class="member-team"><summary>' + esc(team.name) + ' <span>' + team.members.length +
         '</span></summary><ul>' + team.members.map(name => '<li>' + avatar(name) + '<span>' + esc(name) +
@@ -53,15 +59,20 @@ const OverviewFeature = (() => {
   function renderHistory({ history, meetings }) {
     const entries = history.map(entry => {
       const meeting = meetings.find(item => item.id === entry.meetingId);
-      return '<details class="history-entry"><summary><strong>' + esc(entry.after?.title ?? entry.before?.title ?? entry.title) + '</strong>' +
-        (entry.taskId ? '<code>#' + esc(entry.taskId) + '</code>' : '') + '<time>' + formatTime(entry.at) +
+      const title = entry.after?.title ?? entry.before?.title ?? entry.title;
+      return '<details class="history-entry panel" data-history-item data-search="' + esc((entry.taskId ?? '') + ' ' + (title ?? '')) +
+        '"><summary>' + icon('chevron') + (entry.taskId ? '<code>#' + esc(entry.taskId) + '</code>' : '') +
+        '<strong>' + esc(title) + '</strong><time>' + formatTime(entry.at) +
         '</time></summary>' + (meeting ? '<a class="history-link" href="' + meetingHref(meeting.id) + '">' + icon('note') +
         esc(meeting.title) + '</a>' : entry.meetingId ? '<p class="muted">삭제된 회의록</p>' : '') + (entry.taskId
         ? '<div class="diff-grid">' + diffHead() + changes(entry.before, entry.after) + '</div>'
         : '<p class="preserve-lines">' + esc(entry.detail) + '</p>') + '</details>';
     }).join('');
-    return '<div class="page-title"><h1>변경 이력</h1></div><section class="panel list-panel">' +
-      (entries || empty('업무 변경 이력이 없습니다.')) + '</section>';
+    return '<div class="project-history"><div class="page-title"><div><h1>변경 이력</h1>' +
+      '<p class="muted">프로젝트의 주요 변경 사항과 업데이트 내역을 확인하세요.</p></div></div>' +
+      '<div class="panel history-toolbar">' + icon('search') + '<input id="history-search" type="search" aria-label="변경 이력 검색" placeholder="이슈 번호 또는 작업 제목 검색…"></div>' +
+      '<section class="history-list" aria-label="변경 기록">' + (entries || empty('업무 변경 이력이 없습니다.')) +
+      '<p id="history-no-results" class="panel empty" role="status" hidden>검색 결과가 없습니다.</p></section></div>';
   }
 
   return { renderDashboard, renderHistory, renderProfile, renderMembers, isMine };

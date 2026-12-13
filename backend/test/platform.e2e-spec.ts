@@ -251,12 +251,21 @@ database('MinuteBoard projects and invitations', () => {
       }).expect(201);
       const workspaceId = (org.body as { id: string }).id;
       workspaces.push(workspaceId);
+      const link = await send('/invitations', owner.cookie, {
+        workspaceId,
+        email: target,
+        delivery: 'link',
+      }).expect(201);
+      expect(delivery).not.toHaveBeenCalled();
       await send('/invitations', owner.cookie, {
         workspaceId,
         email: target,
       }).expect(201);
       const invitationMail = mailPayload(delivery.mock.calls[0][1]?.body);
       const invitationId = /invite=([\w-]+)/.exec(invitationMail.text)?.[1];
+      expect((link.body as { link: string }).link).toContain(
+        '/?invite=' + invitationId,
+      );
       expect(invitationMail.to).toEqual([target]);
       expect(invitationMail.html).toContain('워크스페이스 참여하기');
       expect(invitationMail.html).toContain('/?invite=' + invitationId);

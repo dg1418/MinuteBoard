@@ -11,6 +11,46 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
   let chat;
   let chatMeetingId;
   let chatStatus = '채팅 연결 중';
+  const splitKey = 'minuteboard.meetingSplit';
+  let split = 60;
+  try {
+    const saved = localStorage.getItem(splitKey);
+    if (saved !== null && Number(saved) >= 30 && Number(saved) <= 70) split = Number(saved);
+  } catch { /* Storage may be unavailable. */ }
+
+  function setSplit(handle, value, save = false) {
+    split = Math.max(30, Math.min(70, Math.round(value)));
+    const layout = handle.parentElement;
+    layout.style.setProperty('--chat-share', split + 'fr');
+    layout.style.setProperty('--notes-share', (100 - split) + 'fr');
+    handle.setAttribute('aria-valuenow', String(split));
+    if (save) {
+      try { localStorage.setItem(splitKey, String(split)); } catch { /* Keep the current width. */ }
+    }
+  }
+
+  main.addEventListener('pointerdown', event => {
+    const handle = event.target.closest('.meeting-resizer');
+    if (!handle || event.button !== 0) return;
+    handle.setPointerCapture(event.pointerId);
+    handle.focus();
+  });
+  main.addEventListener('pointermove', event => {
+    const handle = event.target.closest('.meeting-resizer');
+    if (!handle?.hasPointerCapture(event.pointerId)) return;
+    const bounds = handle.parentElement.getBoundingClientRect();
+    setSplit(handle, (event.clientX - bounds.left) * 100 / bounds.width);
+  });
+  main.addEventListener('lostpointercapture', event => {
+    const handle = event.target.closest('.meeting-resizer');
+    if (handle?.parentElement) setSplit(handle, split, true);
+  });
+  main.addEventListener('keydown', event => {
+    const handle = event.target.closest('.meeting-resizer');
+    if (!handle || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    setSplit(handle, { ArrowLeft: split - 2, ArrowRight: split + 2, Home: 30, End: 70 }[event.key], true);
+  });
 
   function refreshMeetingView() {
     const active = document.activeElement;
@@ -113,8 +153,9 @@ function createMeetingFeature({ state, adapter, main, dialog, route, render: ren
       '</div></div>' + (canDelete ? button('회의록 삭제', 'confirm-meeting-delete', 'danger meeting-delete') : '') + '</div>' +
       (pending && !analyzing ? '<div class="analysis-banner"><span class="hero-icon compact">' + icon('sparkle') +
         '</span><span><strong>변경사항 제안 ' + pending + '건</strong> · 칸반에 반영할 항목을 선택하세요.</span>' +
-        button('검토하기', 'review', 'accent') + '</div>' : '') + '</section><div class="meeting-layout">' +
+        button('검토하기', 'review', 'accent') + '</div>' : '') + '</section><div class="meeting-layout" style="--chat-share:' + split + 'fr;--notes-share:' + (100 - split) + 'fr">' +
       MeetingChat.render(editor, author, state.engine === 'sample', analyzing, live ? chatStatus : null) +
+      '<div class="meeting-resizer" role="separator" tabindex="0" aria-label="채팅과 회의록 너비 조절" aria-orientation="vertical" aria-valuemin="30" aria-valuemax="70" aria-valuenow="' + split + '"></div>' +
       '<article class="panel notes-panel" aria-label="정리된 회의록" aria-busy="' + analyzing +
       '"><div class="notes-meta"><span>' + icon('calendar') + esc(meeting.date) + '</span>' +
       badge(analyzing ? '분석 중' : error ? '분석 실패' : result ? (result.engine === 'chrome' ? 'Chrome AI 요약' : result.engine === 'sample' ? '샘플 분석' : 'AI 분석 완료') : '분석 대기') +

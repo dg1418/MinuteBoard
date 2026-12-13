@@ -347,10 +347,10 @@
 <a id="guest-action" href="#sign-in" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-on-primary font-label-md text-label-md hover:bg-primary-container transition-all active:scale-95 shadow-sm">
 <span>+ 새 프로젝트 생성</span>
 </a>
-<nav id="actions" hidden>
-      <button id="show-project" class="primary">＋ 새 프로젝트</button>
-      <button id="show-notifications" aria-expanded="false" aria-controls="notifications">알림 <span id="unread"></span></button>
-      <form action="/api/v1/auth/logout" method="post"><button>로그아웃</button></form>
+    <nav id="actions" class="flex items-center gap-2.5" hidden>
+      <button id="show-project" class="workspace-top-bell" type="button" aria-label="새 프로젝트 생성"><span class="material-symbols-outlined" aria-hidden="true">add</span></button>
+      <button id="show-notifications" class="workspace-top-bell" type="button" aria-label="알림" aria-expanded="false" aria-controls="notifications"><span class="material-symbols-outlined" aria-hidden="true">notifications</span><span id="unread"></span></button>
+      <form action="/api/v1/auth/logout" method="post"><button class="workspace-top-logout">로그아웃</button></form>
     </nav>
     <section id="notifications" class="panel popover" hidden>
       <div class="row"><h2>알림</h2><button id="mark-read">모두 읽음</button></div>
@@ -387,31 +387,7 @@
 </div>
 </div>
 <!-- Dedicated Social Login Card (Strictly ONLY Google & Kakao buttons) -->
-<div id="sign-in" class="w-full max-w-md rounded-xl bg-surface-container-lowest border border-outline-variant/60 p-6 shadow-sm">
-<div class="flex flex-col gap-1.5 mb-5">
-<h2 class="font-headline-sm text-headline-sm text-on-surface">빠른 시작하기</h2>
-<p class="font-body-sm text-body-sm text-on-surface-variant">별도의 가입 절차 없이 소셜 계정으로 바로 시작하세요.</p>
-</div>
-<div class="flex flex-col gap-3">
-<!-- Google Login Button -->
-<a id="google-login" href="/api/v1/auth/google/start" class="w-full h-11 px-4 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-md text-label-md flex items-center justify-center gap-3 hover:bg-surface-container-low transition-all active:scale-95">
-<svg aria-hidden="true" class="w-5 h-5 shrink-0" viewbox="0 0 24 24">
-<path d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" fill="#4285F4"></path>
-<path d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" fill="#34A853"></path>
-<path d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" fill="#FBBC05"></path>
-<path d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" fill="#EA4335"></path>
-</svg>
-<span>Google로 계속하기</span>
-</a>
-<!-- Kakao Login Button (#FEE500) -->
-<a id="kakao-login" href="/api/v1/auth/kakao/start" class="w-full h-11 px-4 rounded-lg font-label-md text-label-md flex items-center justify-center gap-3 hover:brightness-95 transition-all active:scale-95" style="background-color: #FEE500; color: #191919;">
-<svg aria-hidden="true" class="w-5 h-5 shrink-0" fill="currentColor" viewbox="0 0 24 24">
-<path d="M12 3C6.477 3 2 6.463 2 10.737c0 2.756 1.825 5.174 4.573 6.557-.2.742-.723 2.688-.828 3.104-.13.516.189.509.398.37.164-.109 2.608-1.77 3.663-2.487.71.102 1.442.156 2.194.156 5.523 0 10-3.463 10-7.737C22 6.463 17.523 3 12 3Z"></path>
-</svg>
-<span>카카오로 계속하기</span>
-</a>
-</div>
-</div>
+<div id="sign-in" class="rounded-2xl bg-surface-container-lowest border border-outline-variant/60 p-6 shadow-sm flex flex-col gap-4 max-w-md"><div class="flex flex-col gap-1"><h2 class="font-headline-sm text-headline-sm font-bold text-on-surface">간편하게 시작하기</h2><p class="font-body-sm text-body-sm text-on-surface-variant">소셜 계정으로 워크스페이스에 참여하세요.</p></div><div class="flex flex-col gap-2.5"><a id="google-login" href="/api/v1/auth/google/start" class="w-full h-11 px-4 rounded-lg bg-white border border-outline-variant text-on-surface font-label-md text-label-md font-semibold flex items-center justify-center gap-2.5 hover:bg-surface-container-low transition-colors shadow-sm"><svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"></path><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"></path><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"></path><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"></path></svg><span>Google로 계속하기</span></a><a id="kakao-login" href="/api/v1/auth/kakao/start" class="w-full h-11 px-4 rounded-lg font-label-md text-label-md font-semibold flex items-center justify-center gap-2.5 hover:brightness-95 transition-all shadow-sm" style="background-color: #FEE500; color: #191919;"><svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><path fill="#191919" d="M12 3C6.477 3 2 6.463 2 10.734c0 2.753 1.816 5.172 4.55 6.533-.2.742-.725 2.688-.83 3.105-.13.516.19.508.398.37.163-.109 2.596-1.763 3.647-2.477.723.104 1.472.16 2.235.16 5.523 0 10-3.463 10-7.734S17.523 3 12 3z"></path></svg><span>카카오로 계속하기</span></a></div></div>
 </section>
 <!-- Right Column: Recent / Active Project Cards -->
 <section id="recent-projects" class="lg:col-span-6 flex flex-col gap-5">
@@ -725,17 +701,16 @@
 </div>
 </section>
 <section id="dashboard" hidden>
-      <div class="row"><h1>내 작업공간</h1><button id="show-workspace">＋ 워크스페이스</button></div>
-      <p id="greeting"></p>
+      <div class="workspace-title"><h1 class="font-display-lg text-display-lg text-on-surface tracking-tight">내 작업공간</h1><p id="greeting" class="font-body-md text-body-md text-on-surface-variant"></p></div>
       <section class="panel" id="invite-link" hidden>
         <h2>받은 초대</h2>
         <p>현재 계정으로 이메일 초대를 처리합니다.</p>
         <button id="accept-link" class="primary">수락</button>
         <button id="decline-link">거절</button>
       </section>
-      <section class="panel" id="account">
-        <h2>내 계정</h2>
-        <p id="account-email"></p>
+      <section class="panel account-banner" id="account">
+        <div class="inline"><span class="workspace-icon material-symbols-outlined" aria-hidden="true">account_circle</span><div><h2>내 계정</h2><p id="account-email"></p></div></div>
+        <div class="account-actions">
         <form id="email-form" class="inline" hidden>
           <input name="email" type="email" placeholder="인증할 이메일" aria-label="인증할 이메일" required>
           <button>인증 메일 보내기</button>
@@ -745,42 +720,69 @@
           <form action="/api/v1/auth/google/link" method="post"><button>Google 계정 연결</button></form>
           <form action="/api/v1/auth/kakao/link" method="post"><button>카카오 계정 연결</button></form>
         </div>
+        </div>
       </section>
       <div class="dashboard-grid">
-        <section class="panel" id="my-projects"><h2>내 프로젝트</h2><div id="projects"></div></section>
-        <section class="panel"><h2>내 할 일</h2><div id="tasks"></div></section>
+        <div class="dashboard-column">
+          <section class="panel" id="my-projects">
+            <header class="workspace-panel-header"><h2><span class="material-symbols-outlined" aria-hidden="true">person</span> 개인 프로젝트</h2><span id="personal-count" class="workspace-count"></span></header>
+            <button id="new-personal-project" class="quick-project" type="button">＋ 새 개인 프로젝트</button>
+            <div id="projects"></div>
+          </section>
+          <section class="panel" id="my-workspaces">
+            <header class="workspace-panel-header"><h2><span class="material-symbols-outlined" aria-hidden="true">domain</span> 워크스페이스</h2><button id="show-workspace" type="button">＋ 워크스페이스</button></header>
+            <div id="workspaces"></div>
+          </section>
+        </div>
+        <div class="dashboard-column">
+          <section class="panel">
+            <header class="workspace-panel-header"><h2><span class="material-symbols-outlined" aria-hidden="true">account_circle</span> 내 프로필</h2><button id="show-profile" type="button">수정</button></header>
+            <div class="profile-summary"><img id="profile-avatar" width="48" height="48" alt="" referrerpolicy="no-referrer" hidden><span id="profile-initial" class="workspace-icon" aria-hidden="true"></span><strong id="profile-name"></strong></div>
+          </section>
+          <section class="panel"><header class="workspace-panel-header"><h2><span class="material-symbols-outlined" aria-hidden="true">check_circle</span> 내 할 일</h2><span id="task-count" class="workspace-count"></span></header><div id="tasks"></div></section>
+        </div>
       </div>
-      <section class="panel" id="my-workspaces"><h2>워크스페이스</h2><div id="workspaces"></div></section>
     </section>
 
 </main>
 <div id="navigation-loading" class="navigation-loading" hidden>
     <div class="page-loading" role="status"><span class="loading-spinner" aria-hidden="true"></span><strong>페이지를 여는 중…</strong></div>
   </div>
-  <dialog id="project-dialog">
+  <dialog id="project-dialog" class="stitch-dialog" aria-labelledby="project-dialog-title">
     <form id="project-form">
-      <div class="row"><h2>새 프로젝트 생성</h2><button type="button" data-close aria-label="닫기">×</button></div>
+      <header class="row stitch-dialog-head"><h2 id="project-dialog-title"><span class="workspace-icon material-symbols-outlined" aria-hidden="true">create_new_folder</span> 새 프로젝트 생성</h2><button type="button" data-close aria-label="닫기">×</button></header>
+      <div class="stitch-dialog-content">
       <label>소유자<select name="workspaceId"></select></label>
       <label>프로젝트 이름<input name="title" maxlength="120" required placeholder="예: 결제 API 개발"></label>
       <label>프로젝트 설명 <small>선택</small><textarea name="description" maxlength="1500" rows="4"></textarea></label>
-      <label id="project-email-label">팀원 초대 <small>선택</small><input name="email" type="email" placeholder="팀원의 이메일 주소"></label>
+      <div id="project-email-label">
+        <label for="project-email">팀원 초대 <small>선택 · 쉼표로 구분</small></label>
+        <div class="invite-address-row"><input id="project-email" name="email" type="email" multiple placeholder="이메일 주소"><button id="add-project-address" type="button">추가</button></div>
+        <div id="project-addresses" class="invite-addresses" aria-label="추가한 이메일"></div>
+      </div>
       <p class="error" role="status"></p>
-      <div class="end"><button type="button" data-close>취소</button><button class="primary">프로젝트 생성</button></div>
+      </div>
+      <footer class="end stitch-dialog-footer"><button type="button" data-close>취소</button><button class="primary" value="send">프로젝트 생성</button><button id="project-links" type="submit" value="link">생성 후 초대 링크 만들기</button></footer>
     </form>
   </dialog>
-  <dialog id="workspace-dialog">
+  <dialog id="workspace-dialog" class="stitch-dialog" aria-labelledby="workspace-dialog-title">
     <form id="workspace-form">
-      <div class="row"><h2>워크스페이스 생성</h2><button type="button" data-close aria-label="닫기">×</button></div>
+      <header class="row stitch-dialog-head"><h2 id="workspace-dialog-title"><span class="workspace-icon material-symbols-outlined" aria-hidden="true">domain_add</span> 새 워크스페이스 만들기</h2><button type="button" data-close aria-label="닫기">×</button></header>
+      <div class="stitch-dialog-content">
       <label>워크스페이스 이름<input name="name" maxlength="100" required></label>
+      <label>설명 <small>선택</small><textarea name="description" maxlength="1500" rows="3" placeholder="워크스페이스를 간단히 소개하세요"></textarea></label>
       <p class="error" role="status"></p>
-      <div class="end"><button type="button" data-close>취소</button><button class="primary">생성</button></div>
+      </div>
+      <footer class="end stitch-dialog-footer"><button type="button" data-close>취소</button><button class="primary">워크스페이스 생성</button></footer>
     </form>
   </dialog>
-  <dialog id="people-dialog">
-    <div class="row"><h2 id="people-title">팀원 관리</h2><button type="button" data-close aria-label="닫기">×</button></div>
+  <dialog id="people-dialog" class="stitch-dialog" aria-labelledby="people-title">
+    <header class="row stitch-dialog-head"><div class="inline"><span class="workspace-icon material-symbols-outlined" aria-hidden="true">group_add</span><h2 id="people-title">팀원 관리</h2></div><button type="button" data-close aria-label="닫기">×</button></header>
+    <div class="stitch-dialog-content">
     <form id="people-form">
-      <label><span id="people-label"></span><input name="query" required></label>
-      <div class="end"><button class="primary" id="people-action"></button></div>
+      <label for="people-query" id="people-label"></label>
+      <div class="invite-address-row"><input id="people-query" name="query" required><button id="add-people-address" type="button">추가</button></div>
+      <div id="people-addresses" class="invite-addresses" aria-label="추가한 이메일"></div>
     </form>
     <div id="people-results"></div>
     <section id="member-roles" hidden>
@@ -788,6 +790,17 @@
       <div id="role-results"></div>
     </section>
     <p id="people-status" role="status"></p>
+    </div>
+    <footer class="end stitch-dialog-footer"><button type="button" data-close>취소</button><button class="primary" id="people-action" form="people-form" value="send"></button><button id="invite-links" form="people-form" type="submit" value="link">초대 링크 만들기</button></footer>
+  </dialog>
+  <dialog id="profile-dialog">
+    <form id="profile-form">
+      <div class="row"><h2>프로필 수정</h2><button type="button" data-close aria-label="닫기">×</button></div>
+      <label>표시 이름<input name="displayName" maxlength="40" required></label>
+      <label>프로필 사진 URL<input name="avatarUrl" type="url" maxlength="2048" placeholder="https://"></label>
+      <p class="error" role="status"></p>
+      <div class="end"><button type="button" data-close>취소</button><button class="primary">저장</button></div>
+    </form>
   </dialog>
 
 <script>

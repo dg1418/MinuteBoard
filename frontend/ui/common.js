@@ -31,7 +31,8 @@ const BoardUI = (() => {
     check: '<path d="m5 12 4 4L19 6"/>',
     person: '<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2z"/>',
     trend: '<path d="m3 17 6-6 4 4 7-8m-6 0h6v6"/>',
-    search: '<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>'
+    search: '<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>',
+    bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/>'
   };
   const icon = name => '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + paths[name] + '</svg>';
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
