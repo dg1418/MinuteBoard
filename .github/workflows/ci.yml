@@ -1,0 +1,51 @@
+name: MinuteBoard CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: minuteboard
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: minuteboard_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U minuteboard -d minuteboard_test"
+          --health-interval 3s --health-timeout 3s --health-retries 15
+    env:
+      DATABASE_URL: postgresql://minuteboard:ci-only-password@127.0.0.1:5432/minuteboard_test?schema=public
+      RUN_DATABASE_TESTS: '1'
+      MAIL_PROVIDER: resend
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Test browser workflow logic
+        run: node --test frontend/tests/workflow.test.cjs
+      - name: Build and verify the backend
+        working-directory: backend
+        run: |
+          npm ci
+          npx prisma generate
+          npx prisma migrate deploy
+          npm run build
+          npm test -- --runInBand
+          npm run test:e2e -- --runInBand

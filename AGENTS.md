@@ -33,6 +33,8 @@
 
 ## 실행 및 검증
 
+- 배포는 [DEPLOYMENT.md](DEPLOYMENT.md)를 기준으로 한다. PR과 `main` 푸시는 CI로 검증하고, EC2 배포는 `main`의 수동 GitHub Actions 워크플로에서 실행한다.
+
 - 로컬 최초 설정은 `backend`에서 `npm ci`, DB 시작, `npx prisma generate`, `npx prisma migrate deploy` 순서로 진행한다. 개발 실행은 `npm run start:dev`다.
 - 저장소 루트에서 `node --test frontend/tests/workflow.test.cjs`를 실행한다. `backend`에서 `npm run build`, `npm test -- --runInBand`, `npm run test:e2e -- --runInBand`를 실행한다.
 - DB 통합 테스트는 개발 데이터와 분리된 DB 또는 스키마에서 마이그레이션한 뒤 `RUN_DATABASE_TESTS=1`로 실행한다.

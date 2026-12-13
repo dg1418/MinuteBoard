@@ -10,6 +10,8 @@ MinuteBoard는 **회의록을 분석하고 기존 업무와 연결해 변경사�
 
 ## 화면 실행
 
+서버 배포와 GitHub Actions 설정은 [배포 문서](DEPLOYMENT.md)를 참고하세요.
+
 [frontend/index.html](frontend/index.html)을 브라우저에서 열면 패키지 설치 없이 실행됩니다. **Meetings & Notes → 스프린트 기획 및 API 설계회의 → 저장하고 분석 → 검토하기 → 선택 항목 적용** 순서로 진행하면 회원가입 API 카드가 만들어집니다.
 
 프로젝트를 생성하거나 다른 사용자와 협업하려면 NestJS 메인 화면을 사용하세요. [백엔드 및 소셜 로그인 설정](backend/README.md)

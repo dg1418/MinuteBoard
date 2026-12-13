@@ -1,0 +1,54 @@
+name: Deploy MinuteBoard to EC2
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: minuteboard-production
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build the release image
+        run: docker build --platform linux/amd64 -t "minuteboard:$GITHUB_SHA" .
+      - name: Transfer release and deploy
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$DEPLOY_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]
+          [[ "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          test -n "$DEPLOY_SSH_KEY" && test -n "$DEPLOY_KNOWN_HOSTS"
+          config=$(mktemp -d)
+          trap 'rm -rf -- "$config"' EXIT
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$config/key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$config/known_hosts"
+          chmod 600 "$config/key"
+          ssh_command=(ssh -i "$config/key" -l "$DEPLOY_USER" -o IdentitiesOnly=yes
+            -o BatchMode=yes -o StrictHostKeyChecking=yes
+            -o "UserKnownHostsFile=$config/known_hosts" "$DEPLOY_HOST")
+          release="minuteboard/releases/$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          tar -C deploy -cf - compose.yaml Caddyfile deploy.sh |
+            "${ssh_command[@]}" "mkdir -p \"$release\" && tar -xf - -C \"$release\""
+          docker save "minuteboard:$GITHUB_SHA" | gzip |
+            "${ssh_command[@]}" 'docker load'
+          "${ssh_command[@]}" "bash \"$release/deploy.sh\" \"$GITHUB_SHA\""

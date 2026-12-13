@@ -5,6 +5,7 @@ import {
   Headers,
   Param,
   Res,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import type { Response } from 'express';
@@ -18,6 +19,17 @@ export class AppController {
     private readonly appService: AppService,
     private readonly accounts: Accounts,
   ) {}
+
+  @Get('healthz')
+  @Header('Cache-Control', 'no-store')
+  async health() {
+    try {
+      await this.accounts.db.$queryRaw`SELECT 1`;
+      return { status: 'ok' };
+    } catch {
+      throw new ServiceUnavailableException();
+    }
+  }
 
   @Get()
   @Header('Content-Type', 'text/html; charset=utf-8')
@@ -39,7 +51,11 @@ export class AppController {
             select: {
               title: true,
               members: {
-                select: { user: { select: { id: true, displayName: true, avatarUrl: true } } },
+                select: {
+                  user: {
+                    select: { id: true, displayName: true, avatarUrl: true },
+                  },
+                },
               },
             },
           })
