@@ -106,6 +106,9 @@ function render() {
   $('landing').hidden = !!user;
   $('dashboard').hidden = !user;
   $('actions').hidden = !user;
+  $('guest-action').hidden = !!user;
+  $('projects-nav').href = user ? '#my-projects' : '#recent-projects';
+  $('teams-nav').href = user ? '#my-workspaces' : '#workspace-feature';
   if (!user) {
     const next = params.get('next') || (params.size ? '/?' + params : '/');
     for (const provider of ['google', 'kakao'])
@@ -227,6 +230,7 @@ $('project-form').addEventListener('submit', action(async event => {
     try { await request('/invitations', { projectId: project.id, email }); }
     catch (error) { notice('프로젝트를 만들었습니다. 초대는 다시 보낼 수 있습니다. ' + error.message); return; }
   }
+  $('navigation-loading').hidden = false;
   location.assign(projectPath(project.id));
 }, text => { $('project-form').querySelector('.error').textContent = text; }));
 $('people-form').addEventListener('submit', action(async event => {
@@ -252,8 +256,34 @@ $('people-form').addEventListener('submit', action(async event => {
   }, '일치하는 워크스페이스 멤버가 없습니다.');
 }, text => { $('people-status').textContent = text; }));
 
-refresh().then(() => { if (params.has('loginError')) notice(params.get('loginError')); })
-  .catch(error => notice(error.message));
+async function initializeHome() {
+  $('retry-home').hidden = true;
+  $('home-main').setAttribute('aria-busy', 'true');
+  $('home-loading').hidden = false;
+  notice('');
+  try {
+    await refresh();
+    if (params.has('loginError')) notice(params.get('loginError'));
+  } catch (error) {
+    notice(error.message);
+    $('retry-home').hidden = false;
+  } finally {
+    $('home-loading').hidden = true;
+    $('home-main').setAttribute('aria-busy', 'false');
+  }
+}
+
+$('retry-home').addEventListener('click', initializeHome);
+document.addEventListener('click', event => {
+  const link = event.target.closest('a[href]');
+  if (!link || link.target || link.hasAttribute('download') || event.defaultPrevented ||
+      event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const target = new URL(link.href);
+  if (target.origin === location.origin && target.pathname !== location.pathname)
+    $('navigation-loading').hidden = false;
+});
+window.addEventListener('pageshow', () => { $('navigation-loading').hidden = true; });
+void initializeHome();
 
 setInterval(async () => {
   if (!home?.user || document.hidden || !$('notifications').hidden) return;

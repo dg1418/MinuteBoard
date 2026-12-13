@@ -1,0 +1,44 @@
+/* Shared by the workspace and the landing preview. */
+.notes-meta { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 15px; }
+.notes-meta > span:first-child { display: inline-flex; gap: 8px; align-items: center; }
+.chat-header, .chat-footer { padding: 14px clamp(12px, 2vw, 22px); background: #fff; }
+.chat-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid #eae7f8; border-radius: 18px 18px 0 0; }
+.chat-heading { display: flex; align-items: center; gap: 10px; }
+.chat-heading h2 { font-size: 1.15rem; }
+.chat-heading-icon { display: grid; place-items: center; width: 41px; height: 41px; border-radius: 12px; color: #fff; background: linear-gradient(145deg, #6758eb, #4637bf); box-shadow: 0 3px 8px #493ad146; }
+.chat-status { display: flex; align-items: center; gap: 5px; margin-top: 2px; color: var(--muted); font-size: .78rem; }
+.chat-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #5d58bb; }
+.chat-status-dirty::before { background: #b56b12; }
+.chat-log { display: grid; align-content: start; gap: 12px; min-height: 0; max-height: clamp(285px, 57dvh, 585px); overflow-y: auto; margin: 0; padding: 17px clamp(12px, 2vw, 22px) 10px; list-style: none; scrollbar-gutter: stable; background: linear-gradient(155deg, #f8f7fe, #f2f4fb 70%, #f7f7fd); }
+.chat-message { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px; }
+.chat-message-body { width: fit-content; max-width: min(100%, 52ch); min-width: 0; }
+.chat-avatar { margin-top: 1px; background: #e8e3ff; color: #4b3cb3; }
+.chat-message:nth-child(3n + 2) .chat-avatar { background: #deebfc; color: #294f8e; }
+.chat-message:nth-child(3n) .chat-avatar { background: #f1e3f9; color: #70358c; }
+.chat-byline { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; margin: 0 2px 4px; font-size: .84rem; overflow-wrap: anywhere; }
+.chat-byline time { flex: none; color: var(--muted); font-size: .76rem; }
+.chat-bubble { background: #fff; border: 1px solid #e4e0f5; border-radius: 5px 16px 16px; padding: 9px 13px; font-size: .96rem; line-height: 1.62; box-shadow: 0 2px 4px #3227860a; }
+.chat-message-own { grid-template-columns: minmax(0, 1fr); justify-items: end; }
+.chat-message-own .chat-message-body { max-width: min(92%, 52ch); }
+.chat-own-line { display: flex; justify-content: flex-end; align-items: flex-end; gap: 6px; }
+.chat-own-line time { flex: none; padding-bottom: 3px; color: var(--muted); font-size: .76rem; white-space: nowrap; }
+.chat-own-line .chat-bubble { min-width: 0; color: #fff; background: linear-gradient(125deg, #594bd5, #493ac3); border-color: #483ac5; border-radius: 16px 5px 16px 16px; }
+.chat-own-line .chat-reference { color: #fff; background: #ffffff26; }
+.notes-panel { padding: clamp(15px, 1.8vw, 26px); min-width: 0; }
+.notes-meta { font-size: .88rem; }
+.notes-meta svg { width: 16px; }
+.cover { display: flex; align-items: end; height: clamp(80px, 8vw, 112px); padding: 8px 10px; background: linear-gradient(0deg, #0c1727b5, transparent 70%), url("meeting-cover.jpg") center 53% / cover, #354b64; color: #fff; border-radius: 10px; font-size: .8rem; font-weight: 700; }
+.cover svg { width: 15px; height: 15px; margin-right: 5px; }
+.notes-title { display: flex; align-items: center; gap: 12px; margin: 17px 0; }
+.notes-title h2 { font-size: clamp(1.2rem, 1.9vw, 1.65rem); line-height: 1.24; letter-spacing: -.05em; }
+.document-icon { display: grid; place-items: center; flex: none; color: var(--blue); background: var(--soft); border-radius: 10px; width: 44px; height: 44px; }
+.document-icon svg { width: 25px; height: 25px; }
+.note-summary { background: var(--soft); border-radius: 13px; padding: 15px 18px; }
+.note-summary h3 { font-size: 1.05rem; margin-bottom: 4px; }
+.note-summary p { color: #35435a; }
+.note-section { margin: 18px 0; }
+.note-section summary { cursor: pointer; font-weight: 700; font-size: 1.1rem; }
+.note-section p, .note-section ul { margin: 7px 0 0; }
+.note-section ul { padding-left: 22px; }
+.note-section li { margin: 5px 0; overflow-wrap: anywhere; }
+.preserve-lines { white-space: pre-wrap; }

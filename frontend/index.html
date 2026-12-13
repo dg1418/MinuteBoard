@@ -2,12 +2,16 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- Set content to /api/v1 to use the HTTP adapter. -->
   <meta name="minuteboard-api" content="">
   <meta name="description" content="회의록과 칸반보드를 연결하는 MinuteBoard 프로젝트 워크스페이스">
   <title>MinuteBoard · Quantum Engine v3</title>
+  <link rel="stylesheet" href="design-tokens.css">
+  <link rel="stylesheet" href="meeting-components.css">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="loading.css">
   <script src="workspace.js" defer></script>
   <script src="api/workspace-api.js" defer></script>
   <script src="features/chrome-analysis.js" defer></script>
@@ -51,7 +55,7 @@
       <label id="mode" class="mode"><input id="chrome-engine" type="checkbox"><span id="engine-label">로컬 프로토타입</span></label>
       <details id="project-members" class="project-members"></details>
     </header>
-    <main id="main" class="workspace" aria-busy="true"></main>
+    <main id="main" class="workspace" aria-busy="true"><div class="page-loading" role="status"><span class="loading-spinner" aria-hidden="true"></span><strong>프로젝트를 불러오는 중…</strong></div></main>
   </div>
   <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
   <div id="toast" class="toast" role="status" hidden></div>

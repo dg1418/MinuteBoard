@@ -219,7 +219,8 @@
   document.querySelectorAll('[data-icon]').forEach(node => { node.innerHTML = icon(node.dataset.icon); });
 
   async function start() {
-    main.textContent = '프로젝트를 불러오는 중…';
+    main.setAttribute('aria-busy', 'true');
+    main.innerHTML = '<div class="page-loading" role="status"><span class="loading-spinner" aria-hidden="true"></span><strong>프로젝트를 불러오는 중…</strong></div>';
     try {
       acceptSnapshot(await adapter.snapshot());
       renderRoute();

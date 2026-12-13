@@ -29,7 +29,7 @@ type HomeResponse = {
 
 function mailPayload(body: BodyInit | null | undefined) {
   if (typeof body !== 'string') throw new Error('Expected JSON mail body');
-  return JSON.parse(body) as { text: string; to: string[] };
+  return JSON.parse(body) as { text: string; html?: string; to: string[] };
 }
 
 database('MinuteBoard projects and invitations', () => {
@@ -258,6 +258,8 @@ database('MinuteBoard projects and invitations', () => {
       const invitationMail = mailPayload(delivery.mock.calls[0][1]?.body);
       const invitationId = /invite=([\w-]+)/.exec(invitationMail.text)?.[1];
       expect(invitationMail.to).toEqual([target]);
+      expect(invitationMail.html).toContain('워크스페이스 참여하기');
+      expect(invitationMail.html).toContain('/?invite=' + invitationId);
       await send(
         '/invitations/' + invitationId + '/resolve',
         recipient.cookie,

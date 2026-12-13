@@ -1,0 +1,11 @@
+:root {
+  --mb-font: "Plus Jakarta Sans", "Noto Sans KR", "Segoe UI", "Malgun Gothic", sans-serif;
+  --mb-ink: #0b1c30;
+  --mb-primary: #131b2e;
+  --mb-accent: #0051d5;
+  --mb-surface: #ffffff;
+  --mb-canvas: #f8f9ff;
+  --mb-soft: #eff4ff;
+  --mb-line: #dce0ec;
+  --mb-card-radius: 14px;
+}

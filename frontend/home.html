@@ -1,16 +1,353 @@
-<!doctype html>
-<html lang="ko">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MinuteBoard</title>
-  <link rel="stylesheet" href="/home.css">
-  <script src="/home.js" defer></script>
+<!DOCTYPE html>
+
+<html class="light" lang="ko"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>mint board — 팀 회의와 칸반보드를 하나로</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;family=Noto+Sans+KR:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "error-container": "#ffdad6",
+            "on-surface": "#0b1c30",
+            "on-surface-variant": "#45464d",
+            "outline": "#76777d",
+            "on-tertiary-container": "#3980f4",
+            "primary-container": "#131b2e",
+            "secondary-container": "#316bf3",
+            "surface-variant": "#d3e4fe",
+            "secondary-fixed": "#dbe1ff",
+            "on-tertiary-fixed": "#001a42",
+            "tertiary-container": "#001a42",
+            "primary": "#000000",
+            "on-secondary-fixed": "#00174b",
+            "on-secondary": "#ffffff",
+            "inverse-surface": "#213145",
+            "outline-variant": "#c6c6cd",
+            "tertiary-fixed-dim": "#adc6ff",
+            "tertiary-fixed": "#d8e2ff",
+            "on-primary-container": "#7c839b",
+            "inverse-primary": "#bec6e0",
+            "on-error": "#ffffff",
+            "on-error-container": "#93000a",
+            "on-tertiary": "#ffffff",
+            "secondary": "#0051d5",
+            "surface-container-low": "#eff4ff",
+            "primary-fixed": "#dae2fd",
+            "surface-container-lowest": "#ffffff",
+            "on-secondary-fixed-variant": "#003ea8",
+            "error": "#ba1a1a",
+            "surface-container-high": "#dce9ff",
+            "surface-container-highest": "#d3e4fe",
+            "surface-tint": "#565e74",
+            "primary-fixed-dim": "#bec6e0",
+            "surface-dim": "#cbdbf5",
+            "inverse-on-surface": "#eaf1ff",
+            "tertiary": "#000000",
+            "background": "#f8f9ff",
+            "on-primary-fixed": "#131b2e",
+            "on-secondary-container": "#fefcff",
+            "on-primary": "#ffffff",
+            "surface": "#f8f9ff",
+            "on-primary-fixed-variant": "#3f465c",
+            "secondary-fixed-dim": "#b4c5ff",
+            "on-background": "#0b1c30",
+            "on-tertiary-fixed-variant": "#004395",
+            "surface-container": "#e5eeff",
+            "surface-bright": "#f8f9ff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-2xs": "0.125rem",
+            "margin-lg": "2rem",
+            "space-3xl": "3rem",
+            "space-lg": "1rem",
+            "space-xs": "0.25rem",
+            "margin-md": "1.5rem",
+            "space-sm": "0.5rem",
+            "gutter-lg": "1.5rem",
+            "margin": "1rem",
+            "space-2xl": "2rem",
+            "gutter": "1rem",
+            "space-md": "0.75rem",
+            "space-xl": "1.5rem"
+          },
+          "fontFamily": {
+            "label-md": [
+              "Plus Jakarta Sans"
+            ],
+            "headline-lg": [
+              "Plus Jakarta Sans"
+            ],
+            "label-sm": [
+              "Plus Jakarta Sans"
+            ],
+            "body-md": [
+              "Plus Jakarta Sans"
+            ],
+            "display-lg": [
+              "Plus Jakarta Sans"
+            ],
+            "body-lg": [
+              "Plus Jakarta Sans"
+            ],
+            "code-sm": [
+              "JetBrains Mono"
+            ],
+            "body-sm": [
+              "Plus Jakarta Sans"
+            ],
+            "display-lg-mobile": [
+              "Plus Jakarta Sans"
+            ],
+            "headline-sm": [
+              "Plus Jakarta Sans"
+            ],
+            "headline-md": [
+              "Plus Jakarta Sans"
+            ]
+          },
+          "fontSize": {
+            "label-md": [
+              "0.875rem",
+              {
+                "lineHeight": "1.25rem",
+                "fontWeight": "500"
+              }
+            ],
+            "headline-lg": [
+              "1.5rem",
+              {
+                "lineHeight": "2rem",
+                "letterSpacing": "-0.02em",
+                "fontWeight": "600"
+              }
+            ],
+            "label-sm": [
+              "0.75rem",
+              {
+                "lineHeight": "1rem",
+                "letterSpacing": "0.02em",
+                "fontWeight": "600"
+              }
+            ],
+            "body-md": [
+              "0.875rem",
+              {
+                "lineHeight": "1.5rem",
+                "letterSpacing": "-0.005em",
+                "fontWeight": "400"
+              }
+            ],
+            "display-lg": [
+              "2.25rem",
+              {
+                "lineHeight": "2.75rem",
+                "letterSpacing": "-0.025em",
+                "fontWeight": "700"
+              }
+            ],
+            "body-lg": [
+              "1rem",
+              {
+                "lineHeight": "1.625rem",
+                "letterSpacing": "-0.005em",
+                "fontWeight": "400"
+              }
+            ],
+            "code-sm": [
+              "0.8125rem",
+              {
+                "lineHeight": "1.25rem",
+                "fontWeight": "400"
+              }
+            ],
+            "body-sm": [
+              "0.8125rem",
+              {
+                "lineHeight": "1.25rem",
+                "fontWeight": "400"
+              }
+            ],
+            "display-lg-mobile": [
+              "1.75rem",
+              {
+                "lineHeight": "2.25rem",
+                "letterSpacing": "-0.02em",
+                "fontWeight": "700"
+              }
+            ],
+            "headline-sm": [
+              "1.125rem",
+              {
+                "lineHeight": "1.5rem",
+                "letterSpacing": "-0.01em",
+                "fontWeight": "600"
+              }
+            ],
+            "headline-md": [
+              "1.25rem",
+              {
+                "lineHeight": "1.75rem",
+                "letterSpacing": "-0.015em",
+                "fontWeight": "600"
+              }
+            ]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Plus Jakarta Sans', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+
+    /* Scroll Reveal */
+    .reveal-section {
+      opacity: 0;
+      transform: translateY(28px);
+      transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1), transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .reveal-section.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Section 2: Personal Project Creation Loop (6.5s loop) */
+    @keyframes typeProjectName {
+      0%, 8% { width: 0; }
+      32%, 88% { width: 100%; }
+      95%, 100% { width: 0; }
+    }
+    @keyframes pressCreateBtn {
+      0%, 36% { transform: scale(1); background-color: #0f172a; }
+      42% { transform: scale(0.94); background-color: #1e293b; }
+      48%, 100% { transform: scale(1); background-color: #0f172a; }
+    }
+    @keyframes newBoardReveal {
+      0%, 46% { opacity: 0; transform: translateY(14px) scale(0.97); }
+      56%, 88% { opacity: 1; transform: translateY(0) scale(1); }
+      95%, 100% { opacity: 0; transform: translateY(14px) scale(0.97); }
+    }
+
+    .anim-type-name {
+      display: inline-block;
+      overflow: hidden;
+      white-space: nowrap;
+      border-right: 2px solid #0f172a;
+      animation: typeProjectName 6.5s steps(14, end) infinite;
+    }
+    .anim-create-btn { animation: pressCreateBtn 6.5s infinite ease-in-out; }
+    .anim-new-board { animation: newBoardReveal 6.5s infinite cubic-bezier(0.16, 1, 0.3, 1); }
+
+    /* Section 3: Workspace & Nested Projects Loop (7s loop) */
+    @keyframes wsHeaderReveal {
+      0%, 5% { opacity: 0; transform: translateY(10px); }
+      15%, 88% { opacity: 1; transform: translateY(0); }
+      95%, 100% { opacity: 0; transform: translateY(0); }
+    }
+    @keyframes wsProj1 {
+      0%, 20% { opacity: 0; transform: translateX(-10px); }
+      32%, 88% { opacity: 1; transform: translateX(0); }
+      95%, 100% { opacity: 0; transform: translateX(0); }
+    }
+    @keyframes wsProj2 {
+      0%, 36% { opacity: 0; transform: translateX(-10px); }
+      48%, 88% { opacity: 1; transform: translateX(0); }
+      95%, 100% { opacity: 0; transform: translateX(0); }
+    }
+    @keyframes wsProj3 {
+      0%, 52% { opacity: 0; transform: translateX(-10px); }
+      64%, 88% { opacity: 1; transform: translateX(0); }
+      95%, 100% { opacity: 0; transform: translateX(0); }
+    }
+
+    .anim-ws-header { animation: wsHeaderReveal 7s infinite ease-out; }
+    .anim-ws-p1 { animation: wsProj1 7s infinite ease-out; }
+    .anim-ws-p2 { animation: wsProj2 7s infinite ease-out; }
+    .anim-ws-p3 { animation: wsProj3 7s infinite ease-out; }
+
+    /* Section 4: In-app Notification & Gmail Invite Loop (6s loop) */
+    @keyframes popoverBounce {
+      0%, 8% { opacity: 0; transform: translateY(-10px) scale(0.96); }
+      18%, 85% { opacity: 1; transform: translateY(0) scale(1); }
+      93%, 100% { opacity: 0; transform: translateY(-6px) scale(0.96); }
+    }
+    @keyframes gmailPulseBtn {
+      0%, 35% { box-shadow: 0 0 0 0 rgba(0, 81, 213, 0); transform: scale(1); }
+      50% { box-shadow: 0 0 0 6px rgba(0, 81, 213, 0.18); transform: scale(1.03); }
+      65%, 100% { box-shadow: 0 0 0 0 rgba(0, 81, 213, 0); transform: scale(1); }
+    }
+
+    .anim-popover { animation: popoverBounce 6s infinite cubic-bezier(0.16, 1, 0.3, 1); }
+    .anim-gmail-btn { animation: gmailPulseBtn 6s infinite ease-in-out; }
+
+    /* Accessibility: Reduced Motion */
+    @media (prefers-reduced-motion: reduce) {
+      .reveal-section {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+      }
+      .anim-chat-1, .anim-typing, .anim-chat-2, .anim-notion-1, .anim-notion-2,
+      .anim-dot-1, .anim-dot-2, .anim-dot-3,
+      .anim-type-name, .anim-create-btn, .anim-new-board,
+      .anim-ws-header, .anim-ws-p1, .anim-ws-p2, .anim-ws-p3,
+      .anim-popover, .anim-gmail-btn {
+        animation: none !important;
+        opacity: 1 !important;
+        transform: none !important;
+        width: auto !important;
+      }
+      .anim-typing {
+        display: none !important;
+      }
+    }
+  </style>
+<link rel="stylesheet" href="/design-tokens.css">
+<link rel="stylesheet" href="/meeting-components.css">
+<link rel="stylesheet" href="/home.css">
+<link rel="stylesheet" href="/loading.css">
+<script src="/home.js" defer></script>
 </head>
-<body>
-  <header class="top">
-    <a class="brand" href="/"><span aria-hidden="true">▦</span> MinuteBoard</a>
-    <nav id="actions" hidden>
+<body class="bg-background text-on-background min-h-screen flex flex-col antialiased selection:bg-secondary-fixed selection:text-on-secondary-fixed">
+<!-- TopNavBar -->
+<header class="sticky top-0 z-30 w-full bg-surface-container-lowest/95 backdrop-blur-md shadow-sm">
+<div class="flex justify-between items-center w-full px-6 h-16 max-w-7xl mx-auto">
+<div class="flex items-center gap-8">
+<a class="flex items-center gap-2.5 group" href="#">
+<div class="w-8 h-8 rounded-lg bg-primary text-on-primary flex items-center justify-center shadow-sm group-hover:scale-95 transition-transform duration-150">
+<span class="material-symbols-outlined text-lg" data-icon="space_dashboard">space_dashboard</span>
+</div>
+<span class="font-headline-md text-headline-md font-bold text-on-surface tracking-tight">mint board</span>
+</a>
+<nav aria-label="Primary Navigation" class="hidden md:flex items-center gap-6">
+<a class="text-primary font-semibold border-b-2 border-primary pb-1 font-label-md text-label-md" href="#">Workspace</a>
+<a class="text-on-surface-variant font-label-md text-label-md hover:text-on-surface transition-colors" id="projects-nav" href="#recent-projects">Projects</a>
+<a class="text-on-surface-variant font-label-md text-label-md hover:text-on-surface transition-colors" id="teams-nav" href="#workspace-feature">Team</a>
+</nav>
+</div>
+<a id="guest-action" href="#sign-in" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-on-primary font-label-md text-label-md hover:bg-primary-container transition-all active:scale-95 shadow-sm">
+<span>+ 새 프로젝트 생성</span>
+</a>
+<nav id="actions" hidden>
       <button id="show-project" class="primary">＋ 새 프로젝트</button>
       <button id="show-notifications" aria-expanded="false" aria-controls="notifications">알림 <span id="unread"></span></button>
       <form action="/api/v1/auth/logout" method="post"><button>로그아웃</button></form>
@@ -19,27 +356,375 @@
       <div class="row"><h2>알림</h2><button id="mark-read">모두 읽음</button></div>
       <div id="notification-items"></div>
     </section>
-  </header>
-  <main>
-    <p id="notice" role="status" hidden></p>
-    <section id="landing" class="landing" hidden>
-      <div>
-        <h1>팀 회의와<br>칸반보드를 하나로</h1>
-        <p class="lede">회의록에서 업무 변경안을 확인하고, 승인한 내용을 팀의 칸반보드에 반영하세요.</p>
-        <div class="panel sign-in">
-          <h2>MinuteBoard 시작하기</h2>
-          <a class="button" id="google-login" href="/api/v1/auth/google/start">Google로 계속하기</a>
-          <a class="button kakao" id="kakao-login" href="/api/v1/auth/kakao/start">카카오로 계속하기</a>
-        </div>
-      </div>
-      <div class="panel preview">
-        <h2>프로젝트 운영 방식</h2>
-        <article><h3>개인 프로젝트</h3><p>개인 공간에서 바로 프로젝트를 만들고, 필요한 사람을 초대하세요.</p></article>
-        <article><h3>워크스페이스</h3><p>팀을 초대하고 여러 프로젝트를 한 조직에서 관리하세요.</p></article>
-        <a href="/projects/quantum-engine-v3">데모 프로젝트 둘러보기 →</a>
-      </div>
-    </section>
-    <section id="dashboard" hidden>
+</div>
+</header>
+<!-- Main Workspace Hero -->
+<main id="home-main" aria-busy="true" class="flex-1 w-full max-w-7xl mx-auto px-6 py-12 lg:py-16">
+<div id="home-feedback"><p id="notice" role="status" hidden></p>
+    <div id="home-loading" class="page-loading" role="status"><span class="loading-spinner" aria-hidden="true"></span><strong>MinuteBoard를 불러오는 중…</strong></div>
+    <button id="retry-home" hidden>다시 시도</button>
+    </div>
+<section id="landing" hidden>
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+<!-- Left Column: Hero Headline, Primary CTA, Social Login Card -->
+<section class="lg:col-span-6 flex flex-col gap-8">
+<div class="flex flex-col gap-5">
+<div class="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant/60">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">AI 협업 워크스페이스</span>
+</div>
+<h1 class="font-display-lg text-display-lg text-on-surface tracking-tight leading-tight">
+            팀 회의와 칸반보드를<br/>하나로, mint board
+          </h1>
+<p class="font-body-lg text-body-lg text-on-surface-variant max-w-xl">
+            회의록 작성부터 실시간 태스크 트래킹까지, 군더더기 없는 미니멀 슬레이트 워크스페이스에서 팀의 집중력을 극대화하세요.
+          </p>
+<div class="pt-1">
+<a href="#sign-in" class="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg bg-primary text-on-primary font-label-md text-label-md hover:bg-primary-container transition-all active:scale-95 shadow-sm">
+<span>+ 새 프로젝트 만들기</span>
+<span class="material-symbols-outlined text-lg" data-icon="arrow_forward">arrow_forward</span>
+</a>
+</div>
+</div>
+<!-- Dedicated Social Login Card (Strictly ONLY Google & Kakao buttons) -->
+<div id="sign-in" class="w-full max-w-md rounded-xl bg-surface-container-lowest border border-outline-variant/60 p-6 shadow-sm">
+<div class="flex flex-col gap-1.5 mb-5">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">빠른 시작하기</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">별도의 가입 절차 없이 소셜 계정으로 바로 시작하세요.</p>
+</div>
+<div class="flex flex-col gap-3">
+<!-- Google Login Button -->
+<a id="google-login" href="/api/v1/auth/google/start" class="w-full h-11 px-4 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-md text-label-md flex items-center justify-center gap-3 hover:bg-surface-container-low transition-all active:scale-95">
+<svg aria-hidden="true" class="w-5 h-5 shrink-0" viewbox="0 0 24 24">
+<path d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" fill="#4285F4"></path>
+<path d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" fill="#34A853"></path>
+<path d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" fill="#FBBC05"></path>
+<path d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" fill="#EA4335"></path>
+</svg>
+<span>Google로 계속하기</span>
+</a>
+<!-- Kakao Login Button (#FEE500) -->
+<a id="kakao-login" href="/api/v1/auth/kakao/start" class="w-full h-11 px-4 rounded-lg font-label-md text-label-md flex items-center justify-center gap-3 hover:brightness-95 transition-all active:scale-95" style="background-color: #FEE500; color: #191919;">
+<svg aria-hidden="true" class="w-5 h-5 shrink-0" fill="currentColor" viewbox="0 0 24 24">
+<path d="M12 3C6.477 3 2 6.463 2 10.737c0 2.756 1.825 5.174 4.573 6.557-.2.742-.723 2.688-.828 3.104-.13.516.189.509.398.37.164-.109 2.608-1.77 3.663-2.487.71.102 1.442.156 2.194.156 5.523 0 10-3.463 10-7.737C22 6.463 17.523 3 12 3Z"></path>
+</svg>
+<span>카카오로 계속하기</span>
+</a>
+</div>
+</div>
+</section>
+<!-- Right Column: Recent / Active Project Cards -->
+<section id="recent-projects" class="lg:col-span-6 flex flex-col gap-5">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-on-surface-variant text-xl" data-icon="folder_open">folder_open</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">최근 활성 프로젝트</h2>
+</div>
+<a class="font-label-sm text-label-sm text-secondary hover:underline flex items-center gap-1" href="/projects/quantum-engine-v3">
+<span>전체 보기</span>
+<span class="material-symbols-outlined text-base" data-icon="chevron_right">chevron_right</span>
+</a>
+</div>
+<div class="flex flex-col gap-4">
+<!-- Project Card 1: Quantum Engine v3 -->
+<article class="group rounded-xl bg-surface-container-lowest border border-outline-variant/60 p-5 shadow-sm hover:border-outline transition-all">
+<div class="flex items-start justify-between gap-4 mb-4">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-lg bg-surface-container-low text-secondary flex items-center justify-center">
+<span class="material-symbols-outlined text-xl" data-icon="memory">memory</span>
+</div>
+<div>
+<div class="flex items-center gap-2">
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Quantum Engine v3</h3>
+<span class="px-2.5 py-0.5 rounded-full bg-surface-container-low text-secondary font-label-sm text-label-sm">진행 중</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">코어 추론 파이프라인 최적화 및 아키텍처 개편</p>
+</div>
+</div>
+<a class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-surface-container-low text-on-surface font-label-sm text-label-sm hover:bg-surface-container transition-colors shrink-0" href="/projects/quantum-engine-v3">
+<span>열기</span>
+<span class="material-symbols-outlined text-base" data-icon="open_in_new">open_in_new</span>
+</a>
+</div>
+<div class="flex items-center justify-between pt-4 border-t border-outline-variant/40">
+<div class="flex items-center gap-3">
+<div class="flex -space-x-2">
+<img alt="김민수" class="w-7 h-7 rounded-full object-cover ring-2 ring-surface-container-lowest" data-alt="Minimalist studio portrait of a young Korean software engineer in casual slate attire, soft natural daylight, clean off-white background, calm and focused expression, high-key light mode aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBn7k7C7Iogbaz65oFvr-4ro_GdZeqqjHo9KuvSLnakfs3fQFfqzP-Tj5s0HqXOdR-Wuku3G1LmOE4VUTKtDR8C6CZg7EpiX2UI_t1v5K3jb3rRIdxx_JXQXIgxjRrkelAoBkpB3YPAySyneYz6q0hHOvohd0XYJAFlRqfy_jhFizeCUslY4f-1oSM3OXFXlWfqvoKPvgdKbyR2QEehy-fRIyK71RGBHPVb5AeykmFd"/>
+<img alt="이지은" class="w-7 h-7 rounded-full object-cover ring-2 ring-surface-container-lowest" data-alt="Minimalist studio portrait of a female product designer with glasses, soft diffused white lighting, neutral slate background, modern tech workspace aesthetic, crisp and serene mood." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCmNYzH_rIrABRfHmjtkhlSTcc0OsstPqqK6E8-AXwdJlpONHN3Jf4mQJr7dk25Yl9s7oTw35ddbcK01RKFKR0Gnqynl4Tq7RSYO4HlHvCaOg4gDJlsFbYvH8Y4wDi1g-ETvF2JpTupzOgfqBQ7UOv15kxXPrq_FQFmqMdZiGYZUb8PlfrXy6B7S1u0PLjHpWIeESc2-ke5PzheWn3YByXBD_dmeO93qqnA5Yl1xTeh"/>
+<img alt="박준호" class="w-7 h-7 rounded-full object-cover ring-2 ring-surface-container-lowest" data-alt="Minimalist studio portrait of a backend architect in a dark navy crewneck, soft high-key lighting, clean white background, composed and professional expression." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAyBv5xoHuOBUAZJKSVJLl-iWatG9MOUb8RSE9oi52AFJ7mTrAJJbeQb-fpidHZdek2CCBuFPNlm6ue-AK1xJ-E7oWZgTRo7GMPRwT6wdDD8CiGAIcL1mefC4_A1E6XIdqURYimqPDaY5SuHN1ZdVEfLCeuors_YJQ-L_mwkZ2d-8LyPSOUXIFPpGW7pV5_Rh4XnhQdEu3kY-XuyNA07a69-_8QdrlAt6r0ERI7ZKCv"/>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">멤버 6명</span>
+</div>
+<span class="font-code-sm text-code-sm text-on-surface-variant">방금 전 업데이트</span>
+</div>
+</article>
+<!-- Project Card 2: 2026 Q2 백엔드 스프린트 -->
+<article class="group rounded-xl bg-surface-container-lowest border border-outline-variant/60 p-5 shadow-sm hover:border-outline transition-all">
+<div class="flex items-start justify-between gap-4 mb-4">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-lg bg-surface-container-low text-on-surface flex items-center justify-center">
+<span class="material-symbols-outlined text-xl" data-icon="dns">dns</span>
+</div>
+<div>
+<div class="flex items-center gap-2">
+<h3 class="font-headline-sm text-headline-sm text-on-surface">2026 Q2 백엔드 스프린트</h3>
+<span class="px-2.5 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm">검토 중</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">API 게이트웨이 v2 마이그레이션 및 부하 테스트</p>
+</div>
+</div>
+<span class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-surface-container-low text-on-surface font-label-sm text-label-sm hover:bg-surface-container transition-colors shrink-0">
+<span>열기</span>
+<span class="material-symbols-outlined text-base" data-icon="open_in_new">open_in_new</span>
+</span>
+</div>
+<div class="flex items-center justify-between pt-4 border-t border-outline-variant/40">
+<div class="flex items-center gap-3">
+<div class="flex -space-x-2">
+<img alt="최서연" class="w-7 h-7 rounded-full object-cover ring-2 ring-surface-container-lowest" data-alt="Minimalist studio portrait of a Korean tech lead in a crisp white shirt, soft studio lighting, clean light slate background, approachable and confident demeanor." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDbXCFHJTG5uJmhOtTSugKUSeXeYeOZ__hmu2ziJbEnS5KQ_ZnuadtBpQwKhSMPDrLQ4D3Ye2EFO4zAcQ5hgFVBe06a_BMwxW-ayawA7B6f3kCRbmw-Rqh3j6Z7k0FEgPDKq4Ukig5snfGT1ZyJbUwgEDeDSnjFZYrsQyj4rua_z8ss3_S2QJz9ZMWXO5nIg0x6w0yicE1o-MvaGJD0vtc25HUdQLwdY9unTWYrWng3"/>
+<img alt="정우성" class="w-7 h-7 rounded-full object-cover ring-2 ring-surface-container-lowest" data-alt="Minimalist studio portrait of a DevOps engineer in a charcoal sweater, bright even lighting, neutral off-white backdrop, modern minimalist workspace aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAUQt_p4crl1vQF1UrohTiUJpAI6XnNU9Nc4_vibeIo4RFNaQWQKl-YlwE7qYCgVzorVIU_-Vtiu7QCuT6syDsD0Fh0erlx4bje8QxDFxjpthEkhGQG-2wcs4auWS0LGf_a_hgQ-QvAoftM8EjWa7q0eX5Vv3Mt27j-ql1H-oaBzg71No1_PbMhWRwgblm3sKkJzBd7YQ3kzJrkJHu05zmIaqe2WZvY5qXULh466VxL"/>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">멤버 4명</span>
+</div>
+<span class="font-code-sm text-code-sm text-on-surface-variant">2시간 전 업데이트</span>
+</div>
+</article>
+</div>
+</section>
+</div>
+<!-- Service Introduction Sections (Scroll-Reveal) -->
+<div class="mt-24 lg:mt-32 flex flex-col gap-24 lg:gap-32 border-t border-outline-variant/50 pt-20">
+<!-- Section 1: 미닛보드 채팅 회의록 방식 -->
+<section class="reveal-section flex flex-col gap-10">
+<div class="max-w-2xl flex flex-col gap-3">
+<div class="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant/60">
+<span class="material-symbols-outlined text-sm text-secondary">auto_awesome</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">AI 채팅 회의록</span>
+</div>
+<h2 class="font-headline-lg text-2xl sm:text-3xl font-bold text-on-surface tracking-tight">대화가 곧 회의록이 됩니다</h2>
+<p class="font-body-lg text-body-lg text-on-surface-variant">
+        미닛보드에서 팀원들과 자유롭게 채팅하세요. AI가 핵심 결정 사항과 액션 아이템을 추출해 노션 스타일의 회의록으로 자동 정리합니다.
+      </p>
+</div>
+<div class="meeting-preview grid grid-cols-1 lg:grid-cols-12 gap-6">
+  <article class="preview-panel lg:col-span-7">
+    <header class="chat-header"><div class="chat-heading"><span class="chat-heading-icon material-symbols-outlined" aria-hidden="true">chat</span><div><h2>회의 채팅</h2><p class="chat-status">실시간 연결됨</p></div></div></header>
+    <ol class="chat-log">
+      <li class="chat-message preview-question"><span class="chat-avatar preview-avatar" aria-hidden="true">지</span><div class="chat-message-body"><div class="chat-byline"><strong>지민</strong><time>오후 2:00</time></div><p class="chat-bubble">금요일까지 결제 모듈 테스트가 가능할까요?</p></div></li>
+      <li class="preview-typing" aria-hidden="true">••• 답변 입력 중</li>
+      <li class="chat-message chat-message-own preview-reply"><div class="chat-message-body"><div class="chat-own-line"><time>오후 2:01</time><p class="chat-bubble">네, 제가 테스트 코드를 작성하겠습니다.</p></div></div></li>
+    </ol>
+    <footer class="chat-footer"><div class="preview-composer">메시지를 입력하세요</div></footer>
+  </article>
+  <article class="preview-panel notes-panel lg:col-span-5">
+    <div class="notes-meta flex justify-between items-center gap-2"><time datetime="2026-12-11">2026-12-11</time><span class="preview-badge preview-result">AI 분석 완료</span></div>
+    <div class="cover">스프린트 회의</div>
+    <div class="notes-title"><span class="document-icon material-symbols-outlined" aria-hidden="true">description</span><h2>결제 모듈 테스트 회의록</h2></div>
+    <div class="note-summary preview-result"><h3>회의 개요</h3><p>결제 모듈 테스트 기한과 담당 업무를 정했습니다.</p></div>
+    <details class="note-section preview-result" open><summary>주요 결정사항</summary><ul><li>금요일까지 결제 모듈 테스트를 진행합니다.</li></ul></details>
+    <details class="note-section preview-actions" open><summary>액션 아이템</summary><ul><li>결제 모듈 테스트 코드 작성</li></ul></details>
+  </article>
+</div>
+</section>
+
+<!-- Section 2: 개인 프로젝트 생성 -->
+<section class="reveal-section grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+<div class="lg:col-span-5 flex flex-col gap-3">
+<div class="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant/60">
+<span class="material-symbols-outlined text-sm text-slate-900">person</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">개인 프로젝트</span>
+</div>
+<h2 class="font-headline-lg text-2xl sm:text-3xl font-bold text-on-surface tracking-tight">나만의 공간에서 가볍게 시작하세요</h2>
+<p class="font-body-lg text-body-lg text-on-surface-variant">
+        깃허브의 개인 저장소처럼, 복잡한 팀 설정 없이 개인 공간에서 즉시 프로젝트를 생성하고 아이디어를 정리할 수 있습니다.
+      </p>
+</div>
+<!-- Animated UI Demo 2 -->
+<div class="lg:col-span-7 rounded-2xl bg-surface-container-low/70 border border-outline-variant/60 p-6 sm:p-8 shadow-sm flex flex-col gap-5">
+<!-- Create Card -->
+<div class="rounded-xl bg-surface-container-lowest border border-outline-variant/60 p-5 shadow-sm">
+<div class="flex items-center gap-2 mb-4">
+<span class="material-symbols-outlined text-slate-900">add_box</span>
+<span class="font-headline-sm font-semibold text-on-surface">새 개인 프로젝트</span>
+</div>
+<div class="flex flex-col sm:flex-row gap-3">
+<div class="flex-1 h-11 px-3.5 rounded-lg border border-outline-variant bg-surface-container-low/40 flex items-center">
+<span class="anim-type-name font-code-sm text-sm text-on-surface">my-side-project-2026</span>
+</div>
+<button class="anim-create-btn h-11 px-5 rounded-lg bg-slate-900 text-white font-label-md text-sm font-medium shrink-0 shadow-sm" type="button">
+            생성하기
+          </button>
+</div>
+</div>
+<!-- Newly Created Board -->
+<div class="anim-new-board rounded-xl bg-surface-container-lowest border border-secondary/40 p-5 shadow-sm">
+<div class="flex items-center justify-between mb-3">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center">
+<span class="material-symbols-outlined text-base">view_kanban</span>
+</div>
+<div>
+<h3 class="font-headline-sm text-sm font-bold text-on-surface">my-side-project-2026</h3>
+<span class="text-xs text-on-surface-variant">개인 보드 · 방금 생성됨</span>
+</div>
+</div>
+<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold">활성화됨</span>
+</div>
+<div class="grid grid-cols-3 gap-2.5 pt-2">
+<div class="rounded-lg bg-surface-container-low p-2.5">
+<div class="text-xs font-semibold text-on-surface-variant mb-1.5">할 일</div>
+<div class="h-2 w-4/5 rounded bg-outline-variant/60"></div>
+</div>
+<div class="rounded-lg bg-surface-container-low p-2.5">
+<div class="text-xs font-semibold text-on-surface-variant mb-1.5">진행 중</div>
+<div class="h-2 w-3/5 rounded bg-secondary/40"></div>
+</div>
+<div class="rounded-lg bg-surface-container-low p-2.5">
+<div class="text-xs font-semibold text-on-surface-variant mb-1.5">완료</div>
+<div class="h-2 w-2/3 rounded bg-emerald-400/50"></div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Section 3: 워크스페이스 생성 후 프로젝트 생성 -->
+<section id="workspace-feature" class="reveal-section grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+<!-- Animated UI Demo 3 (Left on desktop for visual rhythm) -->
+<div class="lg:col-span-7 order-2 lg:order-1 rounded-2xl bg-surface-container-low/70 border border-outline-variant/60 p-6 sm:p-8 shadow-sm">
+<!-- Workspace Header -->
+<div class="anim-ws-header rounded-xl bg-slate-900 text-white p-4 mb-4 flex items-center justify-between shadow-sm">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded-lg bg-white/15 flex items-center justify-center">
+<span class="material-symbols-outlined text-lg">workspaces</span>
+</div>
+<div>
+<div class="text-xs text-slate-300">팀 워크스페이스</div>
+<div class="font-headline-sm font-bold text-base">Quantum Team</div>
+</div>
+</div>
+<span class="px-2.5 py-1 rounded-md bg-white/10 text-xs font-medium">프로젝트 3개</span>
+</div>
+<!-- Nested Project Cards -->
+<div class="pl-4 sm:pl-6 border-l-2 border-outline-variant/70 flex flex-col gap-3">
+<div class="anim-ws-p1 rounded-xl bg-surface-container-lowest border border-outline-variant/60 p-4 flex items-center justify-between shadow-sm">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-secondary">dns</span>
+<div>
+<div class="font-label-md font-semibold text-on-surface text-sm">API 서버 v3</div>
+<div class="text-xs text-on-surface-variant">백엔드 코어 &amp; 인증 모듈</div>
+</div>
+</div>
+<span class="px-2.5 py-0.5 rounded-full bg-surface-container-low text-secondary text-xs font-medium">진행 중</span>
+</div>
+<div class="anim-ws-p2 rounded-xl bg-surface-container-lowest border border-outline-variant/60 p-4 flex items-center justify-between shadow-sm">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-slate-900">web</span>
+<div>
+<div class="font-label-md font-semibold text-on-surface text-sm">웹 클라이언트</div>
+<div class="text-xs text-on-surface-variant">대시보드 UI 및 칸반 보드</div>
+</div>
+</div>
+<span class="px-2.5 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant text-xs font-medium">디자인</span>
+</div>
+<div class="anim-ws-p3 rounded-xl bg-surface-container-lowest border border-outline-variant/60 p-4 flex items-center justify-between shadow-sm">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-emerald-600">smartphone</span>
+<div>
+<div class="font-label-md font-semibold text-on-surface text-sm">모바일 앱 연동</div>
+<div class="text-xs text-on-surface-variant">실시간 푸시 알림 &amp; 동기화</div>
+</div>
+</div>
+<span class="px-2.5 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant text-xs font-medium">대기</span>
+</div>
+</div>
+</div>
+<div class="lg:col-span-5 order-1 lg:order-2 flex flex-col gap-3">
+<div class="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant/60">
+<span class="material-symbols-outlined text-sm text-secondary">hub</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">워크스페이스 구조</span>
+</div>
+<h2 class="font-headline-lg text-2xl sm:text-3xl font-bold text-on-surface tracking-tight">워크스페이스에서 프로젝트를 체계적으로 연결하세요</h2>
+<p class="font-body-lg text-body-lg text-on-surface-variant">
+        팀원들과 함께하는 워크스페이스를 만들고, 서로 연관된 여러 프로젝트를 하나의 공간 안에서 유기적으로 관리하세요.
+      </p>
+</div>
+</section>
+<!-- Section 4: 초대받는 방법 (인앱 알림 & 구글 메일) -->
+<section class="reveal-section flex flex-col gap-10 pb-8">
+<div class="max-w-2xl flex flex-col gap-3">
+<div class="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant/60">
+<span class="material-symbols-outlined text-sm text-slate-900">group_add</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">간편한 팀 합류</span>
+</div>
+<h2 class="font-headline-lg text-2xl sm:text-3xl font-bold text-on-surface tracking-tight">어디서든 클릭 한 번으로 팀에 합류하세요</h2>
+<p class="font-body-lg text-body-lg text-on-surface-variant">
+        mint board 내 실시간 알림창은 물론, Google 메일로 전달된 초대 링크를 통해서도 바로 워크스페이스에 참여할 수 있습니다.
+      </p>
+</div>
+<!-- Animated UI Demo 4: 2-Column (In-App Notification & Gmail) -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+<!-- Left: In-App Notification Popover -->
+<div class="rounded-2xl bg-surface-container-low/70 border border-outline-variant/60 p-6 shadow-sm flex flex-col gap-4">
+<div class="flex items-center justify-between border-b border-outline-variant/50 pb-3">
+<span class="font-label-md font-semibold text-on-surface">mint board 인앱 알림</span>
+<div class="relative">
+<span class="material-symbols-outlined text-on-surface">notifications</span>
+<span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-secondary ring-2 ring-surface-container-low"></span>
+</div>
+</div>
+<div class="anim-popover rounded-xl bg-surface-container-lowest border border-outline-variant/60 p-5 shadow-md">
+<div class="flex items-start gap-3 mb-4">
+<div class="w-9 h-9 rounded-full bg-secondary text-white font-bold text-sm flex items-center justify-center shrink-0">영희</div>
+<div>
+<p class="text-sm text-on-surface leading-snug">
+<strong class="font-semibold">영희</strong>님이 <strong class="font-semibold text-secondary">Quantum Engine v3</strong> 프로젝트에 초대했습니다.
+              </p>
+<span class="text-xs text-on-surface-variant">방금 전</span>
+</div>
+</div>
+<div class="flex items-center gap-2.5">
+<button class="flex-1 h-9 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors" type="button">
+              수락
+            </button>
+<button class="flex-1 h-9 rounded-lg bg-surface-container-low text-on-surface-variant text-xs font-semibold border border-outline-variant/60 hover:bg-surface-container transition-colors" type="button">
+              거절
+            </button>
+</div>
+</div>
+</div>
+<!-- Right: Gmail Inbox Invite Card -->
+<div class="rounded-2xl bg-surface-container-low/70 border border-outline-variant/60 p-6 shadow-sm flex flex-col gap-4">
+<div class="flex items-center justify-between border-b border-outline-variant/50 pb-3">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-red-500 text-xl">mail</span>
+<span class="font-label-md font-semibold text-on-surface">Gmail 수신함</span>
+</div>
+<span class="text-xs text-on-surface-variant">받은편지함</span>
+</div>
+<div class="rounded-xl bg-surface-container-lowest border border-outline-variant/60 p-5 shadow-sm flex flex-col gap-4">
+<div class="flex items-center justify-between">
+<span class="text-xs font-semibold text-on-surface-variant">보낸사람: mint board &lt;noreply@mintboard.io&gt;</span>
+<span class="text-xs text-on-surface-variant">오전 10:24</span>
+</div>
+<div>
+<h3 class="font-headline-sm text-sm font-bold text-on-surface mb-1">[mint board] Quantum Team 워크스페이스 초대</h3>
+<p class="text-xs text-on-surface-variant leading-relaxed">
+              영희님이 회원님을 Quantum Team 워크스페이스로 초대했습니다. 아래 버튼을 클릭해 바로 팀에 합류하세요.
+            </p>
+</div>
+<div class="pt-1">
+<button class="anim-gmail-btn inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-secondary text-white text-xs font-semibold shadow-sm" type="button">
+<span>워크스페이스 참여하기</span>
+<span class="material-symbols-outlined text-sm">arrow_forward</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</section>
+</div>
+</section>
+<section id="dashboard" hidden>
       <div class="row"><h1>내 작업공간</h1><button id="show-workspace">＋ 워크스페이스</button></div>
       <p id="greeting"></p>
       <section class="panel" id="invite-link" hidden>
@@ -62,12 +747,16 @@
         </div>
       </section>
       <div class="dashboard-grid">
-        <section class="panel"><h2>내 프로젝트</h2><div id="projects"></div></section>
+        <section class="panel" id="my-projects"><h2>내 프로젝트</h2><div id="projects"></div></section>
         <section class="panel"><h2>내 할 일</h2><div id="tasks"></div></section>
       </div>
-      <section class="panel"><h2>워크스페이스</h2><div id="workspaces"></div></section>
+      <section class="panel" id="my-workspaces"><h2>워크스페이스</h2><div id="workspaces"></div></section>
     </section>
-  </main>
+
+</main>
+<div id="navigation-loading" class="navigation-loading" hidden>
+    <div class="page-loading" role="status"><span class="loading-spinner" aria-hidden="true"></span><strong>페이지를 여는 중…</strong></div>
+  </div>
   <dialog id="project-dialog">
     <form id="project-form">
       <div class="row"><h2>새 프로젝트 생성</h2><button type="button" data-close aria-label="닫기">×</button></div>
@@ -100,5 +789,32 @@
     </section>
     <p id="people-status" role="status"></p>
   </dialog>
-</body>
-</html>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const sections = document.querySelectorAll('.reveal-section');
+    if (!('IntersectionObserver' in window)) {
+      sections.forEach(function (el) {
+        el.classList.add('is-visible');
+      });
+      return;
+    }
+
+    const observer = new IntersectionObserver(function (entries, obs) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          obs.unobserve(entry.target);
+        }
+      });
+    }, {
+      threshold: 0.15,
+      rootMargin: '0px 0px -40px 0px'
+    });
+
+    sections.forEach(function (section) {
+      observer.observe(section);
+    });
+  });
+</script>
+</body></html>

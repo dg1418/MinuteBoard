@@ -18,6 +18,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import nodemailer from 'nodemailer';
+import { invitationEmail } from './invitation-email';
 import type { Response } from 'express';
 import {
   Accounts,
@@ -45,7 +46,13 @@ function field(value: unknown, length: number, required = true) {
 
 const mailLogger = new Logger('Resend');
 
-async function mail(email: string, subject: string, text: string, key: string) {
+async function mail(
+  email: string,
+  subject: string,
+  text: string,
+  key: string,
+  html?: string,
+) {
   const provider = process.env.MAIL_PROVIDER?.trim() || 'resend';
   if (provider === 'gmail') {
     const user = process.env.GMAIL_USER?.trim();
@@ -67,6 +74,7 @@ async function mail(email: string, subject: string, text: string, key: string) {
         to: email,
         subject,
         text,
+        html,
       });
     } catch (error) {
       const code = (error as { code?: unknown } | null)?.code;
@@ -100,7 +108,7 @@ async function mail(email: string, subject: string, text: string, key: string) {
       'Content-Type': 'application/json',
       'Idempotency-Key': key,
     },
-    body: JSON.stringify({ from, to: [email], subject, text }),
+    body: JSON.stringify({ from, to: [email], subject, text, html }),
     signal: AbortSignal.timeout(10000),
   });
   if (!response.ok) {
@@ -585,13 +593,21 @@ export class PlatformController {
         }));
       return { invitation, recipient };
     });
-    if (!recipient)
+    if (!recipient) {
+      const content = invitationEmail(
+        title,
+        user.displayName,
+        origin() + '/?invite=' + invitation.id,
+        Boolean(workspaceId),
+      );
       await mail(
         email,
         'MinuteBoard 초대',
-        title + '에 초대되었습니다.\n' + origin() + '/?invite=' + invitation.id,
+        content.text,
         'invite-' + invitation.id,
+        content.html,
       );
+    }
     return { sent: true };
   }
 
